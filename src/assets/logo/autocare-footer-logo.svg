@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56" fill="none" role="img" aria-label="AutoCare Footer Emblem">
+  <defs>
+    <linearGradient id="acFooterBadgeGrad" x1="0" y1="0" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF6900" />
+      <stop offset="100%" stop-color="#FF8A00" />
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="52" height="52" rx="14" fill="url(#acFooterBadgeGrad)" />
+  <rect x="2.75" y="2.75" width="50.5" height="50.5" rx="13.25" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="1.5" />
+  <path
+    d="M10 31C14.5 22 22 17.5 31.5 18C37.5 18.3 42.5 21.5 46 26.5C41.5 24 36.5 22.5 30.5 22.5C22.8 22.5 16.5 25.5 12 31.5L10 31Z"
+    fill="#FFFFFF"
+  />
+  <path
+    d="M12.5 34.5C18 30 24.5 28 32 28.2C37 28.4 42 30 45.5 33.2C41 32 35.5 31.5 30 31.8C23.5 32 17.5 33.5 12.5 34.5Z"
+    fill="#FFFFFF"
+    fill-opacity="0.92"
+  />
+  <circle cx="19" cy="39.5" r="4.2" fill="#FFFFFF" />
+  <circle cx="19" cy="39.5" r="1.8" fill="#071B3A" />
+  <circle cx="38" cy="39.5" r="4.2" fill="#FFFFFF" />
+  <circle cx="38" cy="39.5" r="1.8" fill="#071B3A" />
+</svg>

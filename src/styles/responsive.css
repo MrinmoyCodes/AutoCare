@@ -1,0 +1,304 @@
+/* ==========================================================================
+   AutoCare – Responsive Breakpoints (1440, 1366, 1280, 1024, 768, 767, 575, 375)
+   ========================================================================== */
+
+@media (max-width: 1366px) {
+  .hero {
+    min-height: 510px;
+  }
+}
+
+@media (max-width: 1280px) {
+  .header-meta__location {
+    display: none;
+  }
+
+  .nav-link {
+    padding: 10px 9px;
+    font-size: 0.86rem;
+  }
+
+  .quick-booking-card {
+    grid-template-columns: 185px 1fr 1fr 1fr auto;
+    padding: 20px;
+  }
+}
+
+@media (max-width: 1024px) {
+  .main-nav,
+  .header-meta {
+    display: none;
+  }
+
+  .hamburger-btn {
+    display: inline-flex;
+  }
+
+  .quick-booking-card {
+    grid-template-columns: 1fr 1fr;
+    align-items: end;
+  }
+
+  .quick-booking__title-box {
+    grid-column: 1 / -1;
+  }
+
+  .quick-booking__submit {
+    grid-column: 1 / -1;
+  }
+
+  .benefits-grid,
+  .services-grid-4,
+  .steps-grid,
+  .team-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .why-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .why-car-stage {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+
+  .pricing-grid,
+  .testimonials-grid,
+  .blog-grid-3 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .pricing-card--featured {
+    transform: none;
+  }
+
+  .footer-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .booking-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .wizard-steps {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .tracker-timeline {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .section {
+    padding: 56px 0;
+  }
+
+  .top-bar__inner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .top-bar__right {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .hero {
+    padding: 56px 0 94px;
+    min-height: 460px;
+  }
+
+  .hero__overlay {
+    background: linear-gradient(
+      180deg,
+      rgba(7, 27, 58, 0.92) 0%,
+      rgba(7, 27, 58, 0.85) 65%,
+      rgba(7, 27, 58, 0.72) 100%
+    );
+  }
+
+  .hero__trust {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+
+  .promo-banner {
+    flex-direction: column;
+    text-align: center;
+    padding: 28px 22px;
+  }
+
+  .promo-banner__bg {
+    width: 100%;
+    opacity: 0.28;
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+
+  .newsletter-strip__inner {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .footer-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 767px) {
+  .section-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .why-grid,
+  .pricing-grid,
+  .testimonials-grid,
+  .blog-grid-3,
+  .form-grid-2,
+  .addon-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .wizard-steps {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .tracker-timeline {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .footer-bottom {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .desktop-only-table {
+    display: none;
+  }
+
+  .mobile-only-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .pricing-matrix-desktop {
+    display: none;
+  }
+
+  .pricing-matrix-mobile {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+}
+
+@media (max-width: 575px) {
+  .container {
+    padding: 0 16px;
+  }
+
+  .top-bar {
+    display: none;
+  }
+
+  .site-header__inner {
+    height: 68px;
+  }
+
+  .header-actions .btn {
+    display: none;
+  }
+
+  .hero__ctas {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .hero__ctas .btn {
+    width: 100%;
+  }
+
+  .quick-booking-card {
+    grid-template-columns: 1fr;
+    padding: 18px;
+  }
+
+  .benefits-grid,
+  .services-grid-4,
+  .steps-grid,
+  .team-grid,
+  .footer-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .team-card__img-wrap {
+    height: 280px;
+  }
+
+  .promo-banner__center {
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .newsletter-strip__form {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .newsletter-strip__form input {
+    flex: none;
+    width: 100%;
+    height: 46px;
+    min-height: 46px;
+  }
+
+  .newsletter-strip__form .btn {
+    width: 100%;
+  }
+
+  .wizard-steps {
+    grid-template-columns: 1fr;
+  }
+
+  .service-card__actions {
+    grid-template-columns: 1fr;
+  }
+
+  .card {
+    padding: 18px;
+  }
+
+  .blog-article-body {
+    padding: 20px 16px;
+  }
+
+  .modal-backdrop {
+    padding: 12px;
+  }
+
+  .modal-header,
+  .modal-body,
+  .modal-footer {
+    padding: 14px 16px;
+  }
+}
+
+@media (max-width: 375px) {
+  .hero__title {
+    font-size: 1.85rem;
+  }
+
+  .hero__trust {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .tracker-timeline {
+    grid-template-columns: 1fr;
+  }
+}
