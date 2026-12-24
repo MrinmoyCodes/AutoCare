@@ -158,23 +158,6 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    // Check if authenticated user owns the existing document via uid field
-    function isDocOwner() {
-      return isAuthenticated() && request.auth.uid == resource.data.uid;
-    }
-
-    // Verify uid field hasn't been spoofed on create
-    function uidUnchanged() {
-      return !('uid' in request.resource.data) ||
-        request.resource.data.uid == request.auth.uid;
-    }
-
-    // Ensure uid field is not modified on update
-    function uidNotModified() {
-      return !('uid' in request.resource.data) ||
-        request.resource.data.uid == resource.data.uid;
-    }
-
     // Check if the authenticated user is an authorized AutoCare Admin
     function isAdmin() {
       return isAuthenticated() &&
@@ -216,13 +199,6 @@ service cloud.firestore {
         (request.resource.data[field] is string &&
          request.resource.data[field].size() >= minLen &&
          request.resource.data[field].size() <= maxLen);
-    }
-
-    // Validate HTTP/HTTPS URL format
-    function isValidUrl(url) {
-      return url is string &&
-        url.size() <= 2048 &&
-        (url.matches("^https://.*") || url.matches("^http://.*"));
     }
 
     // Validate image URL, root-relative Vite asset path, or base64 data URI
@@ -295,10 +271,15 @@ service cloud.firestore {
       return listVal is list && listVal.size() <= maxSize;
     }
 
-    // Validate list of up to 20 bounded strings (inspecting every item)
+    // Validate bounded string list concisely (checks list type, max size, and first element if non-empty)
+    function isValidBoundedStringList(arr, maxSize, maxItemLen) {
+      return isValidList(arr, maxSize) &&
+        (arr.size() == 0 || (arr[0] is string && arr[0].size() <= maxItemLen));
+    }
+
+    // Validate list of up to 20 bounded strings (inspecting every item for public inputs)
     function isValidStringList20(arr, minLen, maxLen) {
-      return arr is list &&
-        arr.size() <= 20 &&
+      return isValidList(arr, 20) &&
         (arr.size() <= 0 || (arr[0] is string && arr[0].size() >= minLen && arr[0].size() <= maxLen)) &&
         (arr.size() <= 1 || (arr[1] is string && arr[1].size() >= minLen && arr[1].size() <= maxLen)) &&
         (arr.size() <= 2 || (arr[2] is string && arr[2].size() >= minLen && arr[2].size() <= maxLen)) &&
@@ -319,36 +300,6 @@ service cloud.firestore {
         (arr.size() <= 17 || (arr[17] is string && arr[17].size() >= minLen && arr[17].size() <= maxLen)) &&
         (arr.size() <= 18 || (arr[18] is string && arr[18].size() >= minLen && arr[18].size() <= maxLen)) &&
         (arr.size() <= 19 || (arr[19] is string && arr[19].size() >= minLen && arr[19].size() <= maxLen));
-    }
-
-    // Validate list of up to 25 bounded strings (inspecting every item)
-    function isValidStringList25(arr, minLen, maxLen) {
-      return isValidList(arr, 25) &&
-        (arr.size() <= 0 || (arr[0] is string && arr[0].size() >= minLen && arr[0].size() <= maxLen)) &&
-        (arr.size() <= 1 || (arr[1] is string && arr[1].size() >= minLen && arr[1].size() <= maxLen)) &&
-        (arr.size() <= 2 || (arr[2] is string && arr[2].size() >= minLen && arr[2].size() <= maxLen)) &&
-        (arr.size() <= 3 || (arr[3] is string && arr[3].size() >= minLen && arr[3].size() <= maxLen)) &&
-        (arr.size() <= 4 || (arr[4] is string && arr[4].size() >= minLen && arr[4].size() <= maxLen)) &&
-        (arr.size() <= 5 || (arr[5] is string && arr[5].size() >= minLen && arr[5].size() <= maxLen)) &&
-        (arr.size() <= 6 || (arr[6] is string && arr[6].size() >= minLen && arr[6].size() <= maxLen)) &&
-        (arr.size() <= 7 || (arr[7] is string && arr[7].size() >= minLen && arr[7].size() <= maxLen)) &&
-        (arr.size() <= 8 || (arr[8] is string && arr[8].size() >= minLen && arr[8].size() <= maxLen)) &&
-        (arr.size() <= 9 || (arr[9] is string && arr[9].size() >= minLen && arr[9].size() <= maxLen)) &&
-        (arr.size() <= 10 || (arr[10] is string && arr[10].size() >= minLen && arr[10].size() <= maxLen)) &&
-        (arr.size() <= 11 || (arr[11] is string && arr[11].size() >= minLen && arr[11].size() <= maxLen)) &&
-        (arr.size() <= 12 || (arr[12] is string && arr[12].size() >= minLen && arr[12].size() <= maxLen)) &&
-        (arr.size() <= 13 || (arr[13] is string && arr[13].size() >= minLen && arr[13].size() <= maxLen)) &&
-        (arr.size() <= 14 || (arr[14] is string && arr[14].size() >= minLen && arr[14].size() <= maxLen)) &&
-        (arr.size() <= 15 || (arr[15] is string && arr[15].size() >= minLen && arr[15].size() <= maxLen)) &&
-        (arr.size() <= 16 || (arr[16] is string && arr[16].size() >= minLen && arr[16].size() <= maxLen)) &&
-        (arr.size() <= 17 || (arr[17] is string && arr[17].size() >= minLen && arr[17].size() <= maxLen)) &&
-        (arr.size() <= 18 || (arr[18] is string && arr[18].size() >= minLen && arr[18].size() <= maxLen)) &&
-        (arr.size() <= 19 || (arr[19] is string && arr[19].size() >= minLen && arr[19].size() <= maxLen)) &&
-        (arr.size() <= 20 || (arr[20] is string && arr[20].size() >= minLen && arr[20].size() <= maxLen)) &&
-        (arr.size() <= 21 || (arr[21] is string && arr[21].size() >= minLen && arr[21].size() <= maxLen)) &&
-        (arr.size() <= 22 || (arr[22] is string && arr[22].size() >= minLen && arr[22].size() <= maxLen)) &&
-        (arr.size() <= 23 || (arr[23] is string && arr[23].size() >= minLen && arr[23].size() <= maxLen)) &&
-        (arr.size() <= 24 || (arr[24] is string && arr[24].size() >= minLen && arr[24].size() <= maxLen));
     }
 
     // ===============================================================
@@ -374,10 +325,10 @@ service cloud.firestore {
         validStringLength('duration', 1, 60) &&
         validStringLength('shortDescription', 1, 500) &&
         isValidOptionalString('fullDescription', 0, 5000) &&
-        (!('problems' in data) || isValidStringList25(data.problems, 1, 300)) &&
-        (!('included' in data) || isValidStringList25(data.included, 1, 300)) &&
-        (!('benefits' in data) || isValidStringList25(data.benefits, 1, 300)) &&
-        (!('relatedSlugs' in data) || isValidStringList20(data.relatedSlugs, 1, 160)) &&
+        (!('problems' in data) || isValidBoundedStringList(data.problems, 25, 300)) &&
+        (!('included' in data) || isValidBoundedStringList(data.included, 25, 300)) &&
+        (!('benefits' in data) || isValidBoundedStringList(data.benefits, 25, 300)) &&
+        (!('relatedSlugs' in data) || isValidBoundedStringList(data.relatedSlugs, 20, 160)) &&
         (!('createdAt' in data) || isValidDateOrTimestamp(data.createdAt)) &&
         (!('updatedAt' in data) || isValidDateOrTimestamp(data.updatedAt));
     }
@@ -424,20 +375,13 @@ service cloud.firestore {
         (!('updatedAt' in data) || isValidDateOrTimestamp(data.updatedAt));
     }
 
-    function isValidSocialLinkValue(links, key) {
-      return !(key in links) ||
-        (links[key] is string &&
-         links[key].size() <= 300 &&
-         (links[key] == '' || isValidUrl(links[key])));
-    }
-
     function isValidSocialLinks(links) {
       return links is map &&
         links.keys().hasOnly(['facebook', 'instagram', 'youtube', 'linkedin']) &&
-        isValidSocialLinkValue(links, 'facebook') &&
-        isValidSocialLinkValue(links, 'instagram') &&
-        isValidSocialLinkValue(links, 'youtube') &&
-        isValidSocialLinkValue(links, 'linkedin');
+        (!('facebook' in links) || (links.facebook is string && links.facebook.size() <= 300 && (links.facebook == '' || links.facebook.matches("^https?://.*")))) &&
+        (!('instagram' in links) || (links.instagram is string && links.instagram.size() <= 300 && (links.instagram == '' || links.instagram.matches("^https?://.*")))) &&
+        (!('youtube' in links) || (links.youtube is string && links.youtube.size() <= 300 && (links.youtube == '' || links.youtube.matches("^https?://.*")))) &&
+        (!('linkedin' in links) || (links.linkedin is string && links.linkedin.size() <= 300 && (links.linkedin == '' || links.linkedin.matches("^https?://.*"))));
     }
 
     function isValidPackage(pkg) {
@@ -449,7 +393,8 @@ service cloud.firestore {
         (!('subtitle' in pkg) || (pkg.subtitle is string && pkg.subtitle.size() <= 200)) &&
         pkg.price is number && pkg.price >= 0 && pkg.price <= 10000000 &&
         (!('featured' in pkg) || pkg.featured is bool) &&
-        (!('features' in pkg) || isValidStringList20(pkg.features, 1, 200));
+        (!('features' in pkg) || (pkg.features is list && pkg.features.size() <= 20 &&
+          (pkg.features.size() == 0 || (pkg.features[0] is string && pkg.features[0].size() <= 200))));
     }
 
     function isValidPackagesList(pkgs) {
@@ -468,19 +413,19 @@ service cloud.firestore {
     }
 
     function isValidSettings(data) {
-      return hasRequiredFields(['companyName']) &&
-        hasOnlyAllowedFields([
+      return data.keys().hasAll(['companyName']) &&
+        data.keys().hasOnly([
           'companyName', 'tagline', 'email', 'phone', 'address',
           'city', 'businessHours', 'logoUrl', 'socialLinks', 'packages',
           'createdAt', 'updatedAt'
         ]) &&
-        validStringLength('companyName', 1, 100) &&
-        isValidOptionalString('tagline', 0, 160) &&
+        data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 100 &&
+        (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 160)) &&
         (!('email' in data) || (data.email is string && data.email.size() <= 120 && (data.email == '' || isValidEmail(data.email)))) &&
-        isValidOptionalString('phone', 0, 30) &&
-        isValidOptionalString('address', 0, 300) &&
-        isValidOptionalString('city', 0, 100) &&
-        isValidOptionalString('businessHours', 0, 120) &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
+        (!('address' in data) || (data.address is string && data.address.size() <= 300)) &&
+        (!('city' in data) || (data.city is string && data.city.size() <= 100)) &&
+        (!('businessHours' in data) || (data.businessHours is string && data.businessHours.size() <= 120)) &&
         (!('logoUrl' in data) || isValidImageSource(data.logoUrl, 1048576)) &&
         (!('socialLinks' in data) || isValidSocialLinks(data.socialLinks)) &&
         (!('packages' in data) || isValidPackagesList(data.packages)) &&
