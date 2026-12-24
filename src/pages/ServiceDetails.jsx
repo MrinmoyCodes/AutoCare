@@ -3,6 +3,7 @@ import { Clock, Check, AlertCircle, Sparkles, ArrowRight, ShieldCheck } from 'lu
 import { useApp } from '../context/AppContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { formatCurrency } from '../utils/helpers';
+import { resolveImageSrc } from '../utils/imageResolver';
 import Breadcrumb from '../components/Breadcrumb';
 import Button from '../components/Button';
 import ServiceCard, { ServiceIcon } from '../components/ServiceCard';
@@ -74,7 +75,7 @@ export default function ServiceDetails() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
               <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
                 <img
-                  src={service.image}
+                  src={resolveImageSrc(service.image, service.imageKey)}
                   alt={service.title}
                   style={{ width: '100%', maxHeight: 380, objectFit: 'cover' }}
                 />

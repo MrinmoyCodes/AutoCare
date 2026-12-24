@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Search, Check, XCircle, Car, Calendar, Clock } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -14,8 +14,13 @@ import Breadcrumb from '../components/Breadcrumb';
 import Button from '../components/Button';
 import ConfirmDialog from '../components/ConfirmDialog';
 
+const DEMO_SAMPLES = [
+  { id: 'AC-2026-101', phone: '9830112233' },
+  { id: 'AC-2026-102', phone: '9874556677' },
+];
+
 export default function TrackBooking() {
-  const { bookings, settings, updateBookingStatus, showToast } = useApp();
+  const { settings, getBookingById, updateBookingStatus, showToast } = useApp();
   const location = useLocation();
   const prefill = location.state || {};
 
@@ -26,46 +31,68 @@ export default function TrackBooking() {
 
   const [bookingIdInput, setBookingIdInput] = useState(prefill.bookingId || '');
   const [phoneInput, setPhoneInput] = useState(prefill.phone || '');
-  const [searchedId, setSearchedId] = useState(prefill.bookingId || '');
-  const [searchedPhone, setSearchedPhone] = useState(prefill.phone || '');
-  const [hasSearched, setHasSearched] = useState(Boolean(prefill.bookingId && prefill.phone));
+  const [foundBooking, setFoundBooking] = useState(null);
+  const [searchedId, setSearchedId] = useState('');
+  const [hasSearched, setHasSearched] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
+
+  const performLookup = useCallback(
+    async (idVal, phoneVal) => {
+      const cleanId = idVal.trim().toUpperCase();
+      const cleanPhone = normalizePhone(phoneVal);
+      if (!cleanId || !cleanPhone) {
+        showToast('Please enter both your Booking ID and registered mobile number.', 'error');
+        return;
+      }
+      setSearching(true);
+      setSearchedId(cleanId);
+      try {
+        const record = await getBookingById(cleanId);
+        if (record && normalizePhone(record.phone) === cleanPhone) {
+          setFoundBooking(record);
+        } else {
+          setFoundBooking(null);
+        }
+        setHasSearched(true);
+      } catch (err) {
+        console.error('[TrackBooking] lookup error:', err);
+        showToast('Could not fetch booking status. Please try again.', 'error');
+      } finally {
+        setSearching(false);
+      }
+    },
+    [getBookingById, showToast]
+  );
 
   useEffect(() => {
     if (prefill.bookingId && prefill.phone) {
       setBookingIdInput(prefill.bookingId);
       setPhoneInput(prefill.phone);
-      setSearchedId(prefill.bookingId);
-      setSearchedPhone(prefill.phone);
-      setHasSearched(true);
+      performLookup(prefill.bookingId, prefill.phone);
     }
-  }, [prefill.bookingId, prefill.phone]);
-
-  const foundBooking = hasSearched
-    ? bookings.find(
-        (b) =>
-          b.id.toLowerCase() === searchedId.trim().toLowerCase() &&
-          normalizePhone(b.phone) === normalizePhone(searchedPhone)
-      )
-    : null;
+  }, [prefill.bookingId, prefill.phone, performLookup]);
 
   const handleTrack = (e) => {
     e.preventDefault();
-    if (!bookingIdInput.trim() || !phoneInput.trim()) {
-      showToast('Please enter both your Booking ID and registered mobile number.', 'error');
-      return;
-    }
-    setSearchedId(bookingIdInput);
-    setSearchedPhone(phoneInput);
-    setHasSearched(true);
+    performLookup(bookingIdInput, phoneInput);
   };
 
   const fillDemoLookup = (sample) => {
     setBookingIdInput(sample.id);
     setPhoneInput(sample.phone);
-    setSearchedId(sample.id);
-    setSearchedPhone(sample.phone);
-    setHasSearched(true);
+    performLookup(sample.id, sample.phone);
+  };
+
+  const handleCancelConfirmed = async () => {
+    if (!foundBooking) return;
+    try {
+      await updateBookingStatus(foundBooking.id, 'Cancelled');
+      setFoundBooking((prev) => (prev ? { ...prev, status: 'Cancelled' } : null));
+    } catch (err) {
+      console.error('[TrackBooking] cancel failed:', err);
+      showToast('Failed to cancel booking. Please try again.', 'error');
+    }
   };
 
   const activeIdx = foundBooking
@@ -86,7 +113,6 @@ export default function TrackBooking() {
 
       <section className="section section--light">
         <div className="container">
-          {/* Lookup Card */}
           <div className="card" style={{ maxWidth: 820, margin: '0 auto 30px' }}>
             <form onSubmit={handleTrack}>
               <div className="form-grid-2">
@@ -117,7 +143,7 @@ export default function TrackBooking() {
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                   <span>Quick Demo:</span>
-                  {bookings.slice(0, 2).map((sample) => (
+                  {DEMO_SAMPLES.map((sample) => (
                     <button
                       key={sample.id}
                       type="button"
@@ -138,15 +164,14 @@ export default function TrackBooking() {
                   ))}
                 </div>
 
-                <Button type="submit">
-                  <Search size={17} /> Track Booking
+                <Button type="submit" disabled={searching}>
+                  <Search size={17} /> {searching ? 'Checking...' : 'Track Booking'}
                 </Button>
               </div>
             </form>
           </div>
 
-          {/* Results */}
-          {hasSearched && !foundBooking && (
+          {hasSearched && !searching && !foundBooking && (
             <div className="card" style={{ maxWidth: 820, margin: '0 auto', textAlign: 'center', padding: '40px 24px' }}>
               <h3 style={{ marginBottom: 8 }}>No Matching Booking Found</h3>
               <p style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
@@ -194,7 +219,6 @@ export default function TrackBooking() {
                 </div>
               </div>
 
-              {/* Visual Progress Tracker */}
               {foundBooking.status === 'Cancelled' ? (
                 <div
                   style={{
@@ -232,7 +256,6 @@ export default function TrackBooking() {
                 </div>
               )}
 
-              {/* Summary Metadata */}
               <div className="form-grid-2" style={{ gap: 16 }}>
                 <div style={{ padding: 16, borderRadius: 'var(--radius-md)', background: 'var(--bg-light)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, marginBottom: 6 }}>
@@ -266,9 +289,7 @@ export default function TrackBooking() {
       <ConfirmDialog
         isOpen={confirmCancel}
         onClose={() => setConfirmCancel(false)}
-        onConfirm={() => {
-          if (foundBooking) updateBookingStatus(foundBooking.id, 'Cancelled');
-        }}
+        onConfirm={handleCancelConfirmed}
         title="Cancel Service Booking"
         message={`Are you sure you want to cancel booking ${foundBooking?.id}?`}
         confirmLabel="Yes, Cancel Booking"

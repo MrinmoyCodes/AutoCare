@@ -38,6 +38,7 @@ export default function Contact() {
   });
   const [errors, setErrors] = useState({});
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   const handleChange = (field, val) => {
     setForm((prev) => ({ ...prev, [field]: val }));
@@ -50,17 +51,26 @@ export default function Contact() {
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     const errs = validateContactForm(form);
     if (Object.keys(errs).length > 0) {
       setErrors(errs);
       showToast('Please correct the errors in the contact form.', 'error');
       return;
     }
-    submitContactMessage(form);
-    setForm({ name: '', email: '', phone: '', subject: '', message: '' });
-    setSubmitted(true);
+    setSubmitting(true);
+    try {
+      await submitContactMessage(form);
+      setForm({ name: '', email: '', phone: '', subject: '', message: '' });
+      setSubmitted(true);
+    } catch (err) {
+      console.error('[Contact] submit error:', err);
+      showToast('Could not send your message. Please try again.', 'error');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -220,8 +230,8 @@ export default function Contact() {
                   {errors.message && <span className="form-error">{errors.message}</span>}
                 </div>
 
-                <Button type="submit" size="lg">
-                  <Send size={17} /> Send Message
+                <Button type="submit" size="lg" disabled={submitting}>
+                  <Send size={17} /> {submitting ? 'Sending...' : 'Send Message'}
                 </Button>
               </form>
             </div>

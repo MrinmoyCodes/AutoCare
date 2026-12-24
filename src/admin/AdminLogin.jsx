@@ -11,15 +11,22 @@ export default function AdminLogin() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPwd, setShowPwd] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   useDocumentTitle(
     `Admin Login | ${settings.companyName}`,
     'Sign in to the AutoCare administrative dashboard.'
   );
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    loginAdmin(email, password);
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      await loginAdmin(email, password);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const fillDemo = () => {
@@ -138,8 +145,8 @@ export default function AdminLogin() {
             </div>
           </div>
 
-          <Button type="submit" block size="lg" style={{ marginTop: 8 }}>
-            <LogIn size={18} /> Sign In to Dashboard
+          <Button type="submit" block size="lg" style={{ marginTop: 8 }} disabled={submitting}>
+            <LogIn size={18} /> {submitting ? 'Signing In...' : 'Sign In to Dashboard'}
           </Button>
         </form>
 

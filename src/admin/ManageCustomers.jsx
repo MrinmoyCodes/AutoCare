@@ -14,9 +14,32 @@ export default function ManageCustomers() {
 
   useDocumentTitle(`Manage Customers | ${settings.companyName} Admin`);
 
+  const mergedCustomers = useMemo(() => {
+    const byPhone = new Map();
+    customers.forEach((c) => {
+      byPhone.set(normalizePhone(c.phone), c);
+    });
+    bookings.forEach((b) => {
+      const p = normalizePhone(b.phone);
+      if (p && !byPhone.has(p)) {
+        byPhone.set(p, {
+          id: b.customerId || `CUST_${p}`,
+          name: b.customerName,
+          email: b.email,
+          phone: p,
+          address: b.address,
+          city: b.city,
+          pinCode: b.pinCode,
+          createdAt: String(b.createdAt || '').split('T')[0],
+        });
+      }
+    });
+    return Array.from(byPhone.values());
+  }, [customers, bookings]);
+
   const customerStats = useMemo(() => {
     const map = {};
-    customers.forEach((c) => {
+    mergedCustomers.forEach((c) => {
       const cPhone = normalizePhone(c.phone);
       const history = bookings.filter(
         (b) => b.customerId === c.id || normalizePhone(b.phone) === cPhone
@@ -27,11 +50,11 @@ export default function ManageCustomers() {
       map[c.id] = { history, totalSpend };
     });
     return map;
-  }, [customers, bookings]);
+  }, [mergedCustomers, bookings]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return customers.filter((c) => {
+    return mergedCustomers.filter((c) => {
       if (!q) return true;
       return (
         c.name.toLowerCase().includes(q) ||
@@ -40,7 +63,7 @@ export default function ManageCustomers() {
         (c.city || '').toLowerCase().includes(q)
       );
     });
-  }, [customers, search]);
+  }, [mergedCustomers, search]);
 
   const selectedHistory = selectedCustomer
     ? customerStats[selectedCustomer.id]?.history || []

@@ -1,8 +1,7 @@
-import { useState } from 'react';
-import { Save, Download, Upload, RotateCcw, Mail, Bell } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Save, Download, Upload, RotateCcw, Mail, Bell, Database } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
-import { exportAllDataToJSON } from '../utils/storage';
 import { downloadFile, formatDate, getTodayISO } from '../utils/helpers';
 import Button from '../components/Button';
 
@@ -12,12 +11,15 @@ export default function Settings() {
     contactMessages,
     newsletterSubscribers,
     updateSettings,
+    exportFirestoreDataToJSON,
+    seedDemoData,
     showToast,
   } = useApp();
 
   useDocumentTitle(`Website Settings & Backup | ${settings.companyName} Admin`);
 
   const [tab, setTab] = useState('general');
+  const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     companyName: settings.companyName || 'AutoCare',
     tagline: settings.tagline || 'Car Service & Repair',
@@ -33,31 +35,57 @@ export default function Settings() {
     linkedin: settings.socialLinks?.linkedin || '',
   });
 
-  const handleSave = (e) => {
-    e.preventDefault();
-    updateSettings({
-      companyName: form.companyName.trim() || 'AutoCare',
-      tagline: form.tagline.trim() || 'Car Service & Repair',
-      email: form.email.trim(),
-      phone: form.phone.trim(),
-      address: form.address.trim(),
-      city: form.city.trim(),
-      businessHours: form.businessHours.trim(),
-      logoUrl: form.logoUrl.trim(),
-      socialLinks: {
-        facebook: form.facebook.trim(),
-        instagram: form.instagram.trim(),
-        youtube: form.youtube.trim(),
-        linkedin: form.linkedin.trim(),
-      },
+  useEffect(() => {
+    setForm({
+      companyName: settings.companyName || 'AutoCare',
+      tagline: settings.tagline || 'Car Service & Repair',
+      email: settings.email || '',
+      phone: settings.phone || '',
+      address: settings.address || '',
+      city: settings.city || '',
+      businessHours: settings.businessHours || '',
+      logoUrl: settings.logoUrl || '',
+      facebook: settings.socialLinks?.facebook || '',
+      instagram: settings.socialLinks?.instagram || '',
+      youtube: settings.socialLinks?.youtube || '',
+      linkedin: settings.socialLinks?.linkedin || '',
     });
+  }, [settings]);
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    if (saving) return;
+    setSaving(true);
+    try {
+      await updateSettings({
+        companyName: form.companyName.trim() || 'AutoCare',
+        tagline: form.tagline.trim() || 'Car Service & Repair',
+        email: form.email.trim(),
+        phone: form.phone.trim(),
+        address: form.address.trim(),
+        city: form.city.trim(),
+        businessHours: form.businessHours.trim(),
+        logoUrl: form.logoUrl.trim(),
+        socialLinks: {
+          facebook: form.facebook.trim(),
+          instagram: form.instagram.trim(),
+          youtube: form.youtube.trim(),
+          linkedin: form.linkedin.trim(),
+        },
+      });
+    } catch (err) {
+      console.error('[Settings] Save failed:', err);
+      showToast('Failed to save settings to Firestore.', 'error');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleLogoUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 1024 * 1024) {
-      showToast('Please pick a logo image smaller than 1 MB.', 'error');
+    if (file.size > 700 * 1024) {
+      showToast('Please pick a logo image smaller than 700 KB for Firestore storage.', 'error');
       return;
     }
     const reader = new FileReader();
@@ -69,9 +97,9 @@ export default function Settings() {
   };
 
   const handleExportBackup = () => {
-    const json = exportAllDataToJSON();
-    downloadFile(json, `autocare-backup-${getTodayISO()}.json`, 'application/json');
-    showToast('LocalStorage backup exported to JSON!', 'success');
+    const json = exportFirestoreDataToJSON();
+    downloadFile(json, `autocare-firestore-backup-${getTodayISO()}.json`, 'application/json');
+    showToast('Cloud Firestore backup exported to JSON!', 'success');
   };
 
   return (
@@ -104,11 +132,14 @@ export default function Settings() {
                 </p>
               </div>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <Button type="button" variant="outline-navy" onClick={() => seedDemoData()}>
+                  <Database size={16} /> Sync Demo Data
+                </Button>
                 <Button type="button" variant="outline-navy" onClick={handleExportBackup}>
                   <Download size={16} /> Export JSON Backup
                 </Button>
-                <Button type="submit">
-                  <Save size={16} /> Save Settings
+                <Button type="submit" disabled={saving}>
+                  <Save size={16} /> {saving ? 'Saving...' : 'Save Settings'}
                 </Button>
               </div>
             </div>

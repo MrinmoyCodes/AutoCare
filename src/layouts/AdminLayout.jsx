@@ -29,9 +29,20 @@ const NAV_ITEMS = [
 ];
 
 export default function AdminLayout() {
-  const { adminSession, logoutAdmin, settings } = useApp();
+  const { adminSession, authLoading, logoutAdmin, settings } = useApp();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { pathname } = useLocation();
+
+  if (authLoading) {
+    return (
+      <div className="admin-login-page">
+        <div className="card" style={{ padding: '28px 36px', textAlign: 'center' }}>
+          <h2 style={{ fontSize: '1.15rem', marginBottom: 6 }}>Verifying Firebase Session...</h2>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.86rem' }}>Please wait a moment.</p>
+        </div>
+      </div>
+    );
+  }
 
   if (!adminSession) {
     return <AdminLogin />;

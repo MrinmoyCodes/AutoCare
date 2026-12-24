@@ -1,82 +1,50 @@
 import { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import {
-  STORAGE_KEYS,
-  getStorageItem,
-  setStorageItem,
-  removeStorageItem,
-  initializeStorageWithSeed,
-} from '../utils/storage';
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signOut,
+} from 'firebase/auth';
+import { auth, isFirebaseConfigured } from '../firebase/config';
+import {
+  subscribePublicCollections,
+  subscribeAdminCollections,
+  seedFirestoreIfNeeded,
+  getBookingByIdFromFirestore,
+  createBookingInFirestore,
+  updateBookingStatusInFirestore,
+  deleteBookingInFirestore,
+  saveServiceInFirestore,
+  deleteServiceInFirestore,
+  saveTestimonialInFirestore,
+  deleteTestimonialInFirestore,
+  saveBlogPostInFirestore,
+  deleteBlogPostInFirestore,
+  saveSettingsInFirestore,
+  createContactMessageInFirestore,
+  createNewsletterSubscriberInFirestore,
+} from '../firebase/firestoreService';
 import { SEED_DATA } from '../utils/seedData';
-import { generateBookingId, generateUniqueId, slugify } from '../utils/helpers';
+import { generateUniqueId, slugify } from '../utils/helpers';
 import { normalizePhone } from '../utils/validation';
 
 const AppContext = createContext(null);
 
-// Initialize once synchronously before initial state reads so first paint has real data
-initializeStorageWithSeed(SEED_DATA);
-
 export function AppProvider({ children }) {
-  const [services, setServices] = useState(() =>
-    getStorageItem(STORAGE_KEYS.SERVICES, SEED_DATA.services)
-  );
-  const [testimonials, setTestimonials] = useState(() =>
-    getStorageItem(STORAGE_KEYS.TESTIMONIALS, SEED_DATA.testimonials)
-  );
-  const [blogPosts, setBlogPosts] = useState(() =>
-    getStorageItem(STORAGE_KEYS.BLOG_POSTS, SEED_DATA.blogPosts)
-  );
-  const [customers, setCustomers] = useState(() =>
-    getStorageItem(STORAGE_KEYS.CUSTOMERS, SEED_DATA.customers)
-  );
-  const [bookings, setBookings] = useState(() =>
-    getStorageItem(STORAGE_KEYS.BOOKINGS, SEED_DATA.bookings)
-  );
-  const [contactMessages, setContactMessages] = useState(() =>
-    getStorageItem(STORAGE_KEYS.CONTACT_MESSAGES, SEED_DATA.contactMessages)
-  );
-  const [newsletterSubscribers, setNewsletterSubscribers] = useState(() =>
-    getStorageItem(STORAGE_KEYS.NEWSLETTER_SUBSCRIBERS, SEED_DATA.newsletterSubscribers)
-  );
-  const [settings, setSettings] = useState(() =>
-    getStorageItem(STORAGE_KEYS.ADMIN_SETTINGS, SEED_DATA.adminSettings)
-  );
-  const [adminSession, setAdminSession] = useState(() =>
-    getStorageItem(STORAGE_KEYS.ADMIN_SESSION, null)
-  );
+  const [services, setServices] = useState(SEED_DATA.services);
+  const [testimonials, setTestimonials] = useState(SEED_DATA.testimonials);
+  const [blogPosts, setBlogPosts] = useState(SEED_DATA.blogPosts);
+  const [settings, setSettings] = useState(SEED_DATA.adminSettings);
+
+  // Admin-only collections (populated once Firebase Auth verifies admin login)
+  const [customers, setCustomers] = useState([]);
+  const [bookings, setBookings] = useState([]);
+  const [contactMessages, setContactMessages] = useState([]);
+  const [newsletterSubscribers, setNewsletterSubscribers] = useState([]);
+
+  const [adminSession, setAdminSession] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [dataLoading, setDataLoading] = useState(true);
   const [toasts, setToasts] = useState([]);
-
-  // Persist changes back to LocalStorage immediately
-  useEffect(() => {
-    setStorageItem(STORAGE_KEYS.SERVICES, services);
-  }, [services]);
-
-  useEffect(() => {
-    setStorageItem(STORAGE_KEYS.TESTIMONIALS, testimonials);
-  }, [testimonials]);
-
-  useEffect(() => {
-    setStorageItem(STORAGE_KEYS.BLOG_POSTS, blogPosts);
-  }, [blogPosts]);
-
-  useEffect(() => {
-    setStorageItem(STORAGE_KEYS.CUSTOMERS, customers);
-  }, [customers]);
-
-  useEffect(() => {
-    setStorageItem(STORAGE_KEYS.BOOKINGS, bookings);
-  }, [bookings]);
-
-  useEffect(() => {
-    setStorageItem(STORAGE_KEYS.CONTACT_MESSAGES, contactMessages);
-  }, [contactMessages]);
-
-  useEffect(() => {
-    setStorageItem(STORAGE_KEYS.NEWSLETTER_SUBSCRIBERS, newsletterSubscribers);
-  }, [newsletterSubscribers]);
-
-  useEffect(() => {
-    setStorageItem(STORAGE_KEYS.ADMIN_SETTINGS, settings);
-  }, [settings]);
 
   // Toast helpers
   const removeToast = useCallback((id) => {
@@ -92,97 +60,150 @@ export function AppProvider({ children }) {
     [removeToast]
   );
 
-  // Booking CRUD
-  const createBooking = useCallback(
-    (payload) => {
-      const normalized = normalizePhone(payload.phone);
-      const existingCustomer = customers.find(
-        (c) =>
-          normalizePhone(c.phone) === normalized ||
-          c.email.toLowerCase() === String(payload.email || '').toLowerCase()
-      );
+  // Observe Firebase Auth state
+  useEffect(() => {
+    if (!isFirebaseConfigured || !auth) {
+      setAuthLoading(false);
+      return undefined;
+    }
 
-      let customerId = existingCustomer?.id;
-      if (!customerId) {
-        customerId = generateUniqueId(
-          'CUST',
-          customers.map((c) => c.id)
-        );
-        const newCustomer = {
-          id: customerId,
-          name: payload.fullName.trim(),
-          email: payload.email.trim(),
-          phone: normalized,
-          address: payload.address.trim(),
-          city: payload.city.trim(),
-          pinCode: payload.pinCode.trim(),
-          createdAt: new Date().toISOString().split('T')[0],
-        };
-        setCustomers((prev) => [newCustomer, ...prev]);
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      if (user) {
+        setAdminSession({
+          uid: user.uid,
+          email: user.email,
+          name: user.displayName || 'AutoCare Admin',
+        });
       } else {
-        setCustomers((prev) =>
-          prev.map((c) =>
-            c.id === customerId
-              ? {
-                  ...c,
-                  name: payload.fullName.trim(),
-                  email: payload.email.trim(),
-                  address: payload.address.trim(),
-                  city: payload.city.trim(),
-                  pinCode: payload.pinCode.trim(),
-                }
-              : c
-          )
-        );
+        setAdminSession(null);
+        setBookings([]);
+        setCustomers([]);
+        setContactMessages([]);
+        setNewsletterSubscribers([]);
       }
+      setAuthLoading(false);
+    });
 
-      const bookingId = generateBookingId(bookings);
-      const newBooking = {
-        id: bookingId,
-        customerId,
-        customerName: payload.fullName.trim(),
-        email: payload.email.trim(),
-        phone: normalized,
-        address: payload.address.trim(),
-        city: payload.city.trim(),
-        pinCode: payload.pinCode.trim(),
-        carBrand: payload.carBrand,
-        carModel: payload.carModel.trim(),
-        registrationNumber: payload.registrationNumber.toUpperCase().trim(),
-        fuelType: payload.fuelType,
-        manufacturingYear: payload.manufacturingYear,
-        serviceCategory: payload.serviceCategory || 'Service Package',
-        packageId: payload.packageId || '',
-        packageName: payload.packageName || '',
-        additionalServices: payload.additionalServices || [],
-        preferredDate: payload.preferredDate,
-        timeSlot: payload.timeSlot,
-        pickupDrop: payload.pickupDrop,
-        notes: payload.notes?.trim() || '',
-        estimatedAmount: Number(payload.estimatedAmount) || 0,
-        status: 'Booking Confirmed',
-        createdAt: new Date().toISOString(),
-      };
+    return () => unsubscribe();
+  }, []);
 
-      setBookings((prev) => [newBooking, ...prev]);
-      return newBooking;
-    },
-    [bookings, customers]
-  );
+  // Subscribe to public Firestore collections in real time
+  useEffect(() => {
+    if (!isFirebaseConfigured) {
+      setDataLoading(false);
+      return undefined;
+    }
+
+    const unsub = subscribePublicCollections({
+      onServices: (list) => {
+        if (list.length > 0) setServices(list);
+        setDataLoading(false);
+      },
+      onTestimonials: (list) => {
+        if (!adminSession && list.length > 0) setTestimonials(list);
+      },
+      onBlogPosts: (list) => {
+        if (!adminSession && list.length > 0) setBlogPosts(list);
+      },
+      onSettings: (docData) => {
+        if (docData) setSettings({ ...SEED_DATA.adminSettings, ...docData });
+      },
+    });
+
+    return () => unsub();
+  }, [adminSession]);
+
+  // Subscribe to Admin Firestore collections when signed in as Admin
+  useEffect(() => {
+    if (!isFirebaseConfigured || !adminSession) return undefined;
+
+    // Seed any empty collections safely when Admin signs in
+    seedFirestoreIfNeeded(SEED_DATA).catch((err) => {
+      console.warn('[Firestore] auto-seed skipped/error:', err?.message);
+    });
+
+    const unsub = subscribeAdminCollections({
+      onBookings: setBookings,
+      onCustomers: setCustomers,
+      onAllTestimonials: (list) => {
+        if (list.length > 0) setTestimonials(list);
+      },
+      onAllBlogPosts: (list) => {
+        if (list.length > 0) setBlogPosts(list);
+      },
+      onContactMessages: setContactMessages,
+      onNewsletterSubscribers: setNewsletterSubscribers,
+    });
+
+    return () => unsub();
+  }, [adminSession]);
+
+  // Booking operations (Firestore)
+  const createBooking = useCallback(async (payload) => {
+    const normalized = normalizePhone(payload.phone);
+    const customerId = `CUST_${normalized}`;
+    const year = new Date().getFullYear();
+    const randomSuffix = `${Math.floor(100 + Math.random() * 900)}${Date.now().toString().slice(-2)}`;
+    const bookingId = `AC-${year}-${randomSuffix}`;
+    const nowIso = new Date().toISOString();
+
+    const customerPayload = {
+      id: customerId,
+      name: payload.fullName.trim(),
+      email: payload.email.trim(),
+      phone: normalized,
+      address: payload.address.trim(),
+      city: payload.city.trim(),
+      pinCode: payload.pinCode.trim(),
+      createdAt: nowIso.split('T')[0],
+    };
+
+    const newBooking = {
+      id: bookingId,
+      customerId,
+      customerName: payload.fullName.trim(),
+      email: payload.email.trim(),
+      phone: normalized,
+      address: payload.address.trim(),
+      city: payload.city.trim(),
+      pinCode: payload.pinCode.trim(),
+      carBrand: payload.carBrand,
+      carModel: payload.carModel.trim(),
+      registrationNumber: payload.registrationNumber.toUpperCase().trim(),
+      fuelType: payload.fuelType,
+      manufacturingYear: String(payload.manufacturingYear),
+      serviceCategory: payload.serviceCategory || 'Service Package',
+      packageId: payload.packageId || '',
+      packageName: payload.packageName || '',
+      additionalServices: payload.additionalServices || [],
+      preferredDate: payload.preferredDate,
+      timeSlot: payload.timeSlot,
+      pickupDrop: payload.pickupDrop,
+      notes: payload.notes?.trim() || '',
+      estimatedAmount: Number(payload.estimatedAmount) || 0,
+      status: 'Booking Confirmed',
+      createdAt: nowIso,
+    };
+
+    await createBookingInFirestore(newBooking, customerPayload);
+    return newBooking;
+  }, []);
+
+  const getBookingById = useCallback(async (id) => {
+    return getBookingByIdFromFirestore(id);
+  }, []);
 
   const updateBookingStatus = useCallback(
-    (bookingId, status) => {
-      setBookings((prev) =>
-        prev.map((b) => (b.id === bookingId ? { ...b, status } : b))
-      );
+    async (bookingId, status) => {
+      await updateBookingStatusInFirestore(bookingId, status);
       showToast(`Booking ${bookingId} updated to "${status}".`, 'success');
     },
     [showToast]
   );
 
   const deleteBooking = useCallback(
-    (bookingId) => {
-      setBookings((prev) => prev.filter((b) => b.id !== bookingId));
+    async (bookingId) => {
+      await deleteBookingInFirestore(bookingId);
       showToast(`Booking ${bookingId} deleted.`, 'info');
     },
     [showToast]
@@ -190,7 +211,7 @@ export function AppProvider({ children }) {
 
   // Services CRUD
   const addService = useCallback(
-    (serviceData) => {
+    async (serviceData) => {
       const id = generateUniqueId(
         'srv',
         services.map((s) => s.id)
@@ -203,7 +224,7 @@ export function AppProvider({ children }) {
         slug: slugExists ? `${baseSlug}-${Date.now().toString().slice(-3)}` : baseSlug,
         price: Number(serviceData.price) || 999,
       };
-      setServices((prev) => [...prev, newService]);
+      await saveServiceInFirestore(newService);
       showToast(`Service "${newService.title}" added.`, 'success');
       return newService;
     },
@@ -211,39 +232,40 @@ export function AppProvider({ children }) {
   );
 
   const updateService = useCallback(
-    (id, updatedFields) => {
-      setServices((prev) =>
-        prev.map((s) =>
-          s.id === id
-            ? { ...s, ...updatedFields, price: Number(updatedFields.price ?? s.price) }
-            : s
-        )
-      );
+    async (id, updatedFields) => {
+      const current = services.find((s) => s.id === id) || {};
+      const next = {
+        ...current,
+        ...updatedFields,
+        id,
+        price: Number(updatedFields.price ?? current.price),
+      };
+      await saveServiceInFirestore(next);
       showToast('Service updated successfully.', 'success');
     },
-    [showToast]
+    [services, showToast]
   );
 
   const deleteService = useCallback(
-    (id) => {
-      setServices((prev) => prev.filter((s) => s.id !== id));
+    async (id) => {
+      await deleteServiceInFirestore(id);
       showToast('Service removed.', 'info');
     },
     [showToast]
   );
 
-  // Packages update (stored inside admin settings)
+  // Packages update
   const updatePackages = useCallback(
-    (nextPackages) => {
-      setSettings((prev) => ({ ...prev, packages: nextPackages }));
+    async (nextPackages) => {
+      await saveSettingsInFirestore({ ...settings, packages: nextPackages });
       showToast('Service package pricing updated.', 'success');
     },
-    [showToast]
+    [settings, showToast]
   );
 
   // Testimonials CRUD
   const addTestimonial = useCallback(
-    (data) => {
+    async (data) => {
       const id = generateUniqueId(
         'test',
         testimonials.map((t) => t.id)
@@ -255,25 +277,25 @@ export function AppProvider({ children }) {
         enabled: data.enabled !== false,
         createdAt: new Date().toISOString().split('T')[0],
       };
-      setTestimonials((prev) => [entry, ...prev]);
+      await saveTestimonialInFirestore(entry);
       showToast('Testimonial added.', 'success');
     },
     [testimonials, showToast]
   );
 
   const updateTestimonial = useCallback(
-    (id, fields) => {
-      setTestimonials((prev) =>
-        prev.map((t) => (t.id === id ? { ...t, ...fields } : t))
-      );
+    async (id, fields) => {
+      const current = testimonials.find((t) => t.id === id) || {};
+      const next = { ...current, ...fields, id };
+      await saveTestimonialInFirestore(next);
       showToast('Testimonial updated.', 'success');
     },
-    [showToast]
+    [testimonials, showToast]
   );
 
   const deleteTestimonial = useCallback(
-    (id) => {
-      setTestimonials((prev) => prev.filter((t) => t.id !== id));
+    async (id) => {
+      await deleteTestimonialInFirestore(id);
       showToast('Testimonial deleted.', 'info');
     },
     [showToast]
@@ -281,7 +303,7 @@ export function AppProvider({ children }) {
 
   // Blog CRUD
   const addBlogPost = useCallback(
-    (data) => {
+    async (data) => {
       const id = generateUniqueId(
         'blog',
         blogPosts.map((p) => p.id)
@@ -295,25 +317,25 @@ export function AppProvider({ children }) {
         date: data.date || new Date().toISOString().split('T')[0],
         published: data.published !== false,
       };
-      setBlogPosts((prev) => [post, ...prev]);
+      await saveBlogPostInFirestore(post);
       showToast('Blog article created.', 'success');
     },
     [blogPosts, showToast]
   );
 
   const updateBlogPost = useCallback(
-    (id, fields) => {
-      setBlogPosts((prev) =>
-        prev.map((p) => (p.id === id ? { ...p, ...fields } : p))
-      );
+    async (id, fields) => {
+      const current = blogPosts.find((p) => p.id === id) || {};
+      const next = { ...current, ...fields, id };
+      await saveBlogPostInFirestore(next);
       showToast('Blog article updated.', 'success');
     },
-    [showToast]
+    [blogPosts, showToast]
   );
 
   const deleteBlogPost = useCallback(
-    (id) => {
-      setBlogPosts((prev) => prev.filter((p) => p.id !== id));
+    async (id) => {
+      await deleteBlogPostInFirestore(id);
       showToast('Blog article deleted.', 'info');
     },
     [showToast]
@@ -321,82 +343,119 @@ export function AppProvider({ children }) {
 
   // Contact & Newsletter
   const submitContactMessage = useCallback(
-    (data) => {
-      const id = generateUniqueId(
-        'MSG',
-        contactMessages.map((m) => m.id)
-      );
+    async (data) => {
+      const id = `MSG-${Date.now().toString().slice(-6)}-${Math.floor(10 + Math.random() * 90)}`;
       const entry = {
         ...data,
         id,
         createdAt: new Date().toISOString(),
       };
-      setContactMessages((prev) => [entry, ...prev]);
+      await createContactMessageInFirestore(entry);
       showToast('Thank you! Your message has been received.', 'success');
       return entry;
     },
-    [contactMessages, showToast]
+    [showToast]
   );
 
   const subscribeNewsletter = useCallback(
-    (email) => {
+    async (email) => {
       const clean = email.trim().toLowerCase();
-      const already = newsletterSubscribers.some(
-        (s) => s.email.toLowerCase() === clean
-      );
-      if (already) {
-        showToast('You are already subscribed to AutoCare updates!', 'info');
+      const docId = `sub_${clean.replace(/[^a-z0-9]/g, '_')}`;
+      try {
+        await createNewsletterSubscriberInFirestore({
+          id: docId,
+          email: clean,
+          subscribedAt: new Date().toISOString(),
+        });
+        showToast('Subscribed successfully! Welcome to AutoCare.', 'success');
+        return true;
+      } catch (err) {
+        if (err?.code === 'permission-denied') {
+          showToast('You are already subscribed to AutoCare updates!', 'info');
+          return false;
+        }
+        showToast('Subscription failed. Please try again.', 'error');
         return false;
       }
-      const id = generateUniqueId(
-        'SUB',
-        newsletterSubscribers.map((s) => s.id)
-      );
-      setNewsletterSubscribers((prev) => [
-        { id, email: clean, subscribedAt: new Date().toISOString() },
-        ...prev,
-      ]);
-      showToast('Subscribed successfully! Welcome to AutoCare.', 'success');
-      return true;
-    },
-    [newsletterSubscribers, showToast]
-  );
-
-  // Settings & Auth
-  const updateSettings = useCallback(
-    (nextSettings) => {
-      setSettings((prev) => ({ ...prev, ...nextSettings }));
-      showToast('Website settings saved and applied live.', 'success');
     },
     [showToast]
   );
+
+  // Settings & Firebase Auth
+  const updateSettings = useCallback(
+    async (nextSettings) => {
+      await saveSettingsInFirestore({ ...settings, ...nextSettings });
+      showToast('Website settings saved to Firestore and applied live.', 'success');
+    },
+    [settings, showToast]
+  );
+
+  const seedDemoData = useCallback(async () => {
+    const res = await seedFirestoreIfNeeded(SEED_DATA);
+    if (res.seeded.length) {
+      showToast(`Seeded Firestore collections: ${res.seeded.join(', ')}`, 'success');
+    } else {
+      showToast('All Firestore collections already have data.', 'info');
+    }
+    return res;
+  }, [showToast]);
+
+  const exportFirestoreDataToJSON = useCallback(() => {
+    return JSON.stringify(
+      {
+        exportedAt: new Date().toISOString(),
+        source: 'Firebase Cloud Firestore (autocare-38f12)',
+        data: {
+          bookings,
+          customers,
+          services,
+          testimonials,
+          blogPosts,
+          contactMessages,
+          newsletterSubscribers,
+          adminSettings: settings,
+        },
+      },
+      null,
+      2
+    );
+  }, [
+    bookings,
+    customers,
+    services,
+    testimonials,
+    blogPosts,
+    contactMessages,
+    newsletterSubscribers,
+    settings,
+  ]);
 
   const loginAdmin = useCallback(
-    (email, password) => {
-      if (
-        email.trim().toLowerCase() === 'admin@autocare.com' &&
-        password === 'Admin@123'
-      ) {
-        const session = {
-          email: 'admin@autocare.com',
-          name: 'AutoCare Admin',
-          loggedInAt: new Date().toISOString(),
-        };
-        setStorageItem(STORAGE_KEYS.ADMIN_SESSION, session);
-        setAdminSession(session);
-        showToast('Welcome back to AutoCare Admin!', 'success');
-        return true;
+    async (email, password) => {
+      if (!auth) {
+        showToast('Firebase Auth is not configured.', 'error');
+        return false;
       }
-      showToast('Invalid email or password.', 'error');
-      return false;
+      try {
+        await signInWithEmailAndPassword(auth, email.trim(), password);
+        showToast('Signed in to AutoCare Admin (Firebase Auth)!', 'success');
+        return true;
+      } catch (err) {
+        const msg =
+          err?.code === 'auth/invalid-credential' || err?.code === 'auth/wrong-password' || err?.code === 'auth/user-not-found'
+            ? 'Invalid admin email or password.'
+            : err?.message || 'Sign-in failed.';
+        showToast(msg, 'error');
+        return false;
+      }
     },
     [showToast]
   );
 
-  const logoutAdmin = useCallback(() => {
-    removeStorageItem(STORAGE_KEYS.ADMIN_SESSION);
-    setAdminSession(null);
-    showToast('Logged out of Admin Dashboard.', 'info');
+  const logoutAdmin = useCallback(async () => {
+    if (!auth) return;
+    await signOut(auth);
+    showToast('Signed out of Admin Dashboard.', 'info');
   }, [showToast]);
 
   const value = useMemo(
@@ -411,10 +470,13 @@ export function AppProvider({ children }) {
       newsletterSubscribers,
       settings,
       adminSession,
+      authLoading,
+      dataLoading,
       toasts,
       showToast,
       removeToast,
       createBooking,
+      getBookingById,
       updateBookingStatus,
       deleteBooking,
       addService,
@@ -430,6 +492,8 @@ export function AppProvider({ children }) {
       submitContactMessage,
       subscribeNewsletter,
       updateSettings,
+      seedDemoData,
+      exportFirestoreDataToJSON,
       loginAdmin,
       logoutAdmin,
     }),
@@ -443,10 +507,13 @@ export function AppProvider({ children }) {
       newsletterSubscribers,
       settings,
       adminSession,
+      authLoading,
+      dataLoading,
       toasts,
       showToast,
       removeToast,
       createBooking,
+      getBookingById,
       updateBookingStatus,
       deleteBooking,
       addService,
@@ -462,6 +529,8 @@ export function AppProvider({ children }) {
       submitContactMessage,
       subscribeNewsletter,
       updateSettings,
+      seedDemoData,
+      exportFirestoreDataToJSON,
       loginAdmin,
       logoutAdmin,
     ]

@@ -38,9 +38,9 @@ export default function PrivacyPolicy() {
             </div>
 
             <div>
-              <h2 style={{ fontSize: '1.25rem', marginBottom: 8 }}>3. Local Data Storage &amp; Security</h2>
+              <h2 style={{ fontSize: '1.25rem', marginBottom: 8 }}>3. Cloud Data Storage &amp; Security</h2>
               <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem' }}>
-                All demo records on this platform are stored locally within your browser&apos;s LocalStorage architecture without third-party data resale or unauthorized tracking. You may request export or removal of your records at any time.
+                All service bookings, vehicle details, and customer records on this platform are securely stored in Google Firebase Cloud Firestore protected by Firebase Authentication and strict role-based security rules without unauthorized third-party resale. You may request export or removal of your records at any time.
               </p>
             </div>
 

@@ -3,6 +3,8 @@ import { User, Calendar, Clock, ArrowLeft, ArrowRight } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { formatDate } from '../utils/helpers';
+import { resolveImageSrc } from '../utils/imageResolver';
+import { IMAGES } from '../assets';
 import Breadcrumb from '../components/Breadcrumb';
 import Button from '../components/Button';
 
@@ -65,7 +67,7 @@ export default function BlogDetails() {
         <div className="container">
           <article className="card" style={{ maxWidth: 880, margin: '0 auto', padding: 0, overflow: 'hidden' }}>
             <img
-              src={post.image}
+              src={resolveImageSrc(post.image, post.imageKey, IMAGES.blogWorkshop)}
               alt={post.title}
               style={{ width: '100%', maxHeight: 440, objectFit: 'cover' }}
             />
@@ -126,7 +128,7 @@ export default function BlogDetails() {
                 {related.map((item) => (
                   <article key={item.id} className="blog-card">
                     <div className="blog-card__media">
-                      <img src={item.image} alt={item.title} className="blog-card__img" loading="lazy" />
+                      <img src={resolveImageSrc(item.image, item.imageKey, IMAGES.blogWorkshop)} alt={item.title} className="blog-card__img" loading="lazy" />
                       <span className="blog-card__badge">{item.category}</span>
                     </div>
                     <div className="blog-card__body">

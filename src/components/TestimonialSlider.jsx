@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Star, ChevronLeft, ChevronRight } from 'lucide-react';
+import { resolveImageSrc } from '../utils/imageResolver';
+import { IMAGES } from '../assets';
 
 export default function TestimonialSlider({ testimonials = [] }) {
   const activeItems = testimonials.filter((t) => t.enabled !== false);
@@ -84,7 +86,7 @@ export default function TestimonialSlider({ testimonials = [] }) {
           <article key={item.id} className="testimonial-card">
             <div className="testimonial-card__top">
               <img
-                src={item.avatar}
+                src={resolveImageSrc(item.avatar, item.imageKey, IMAGES.customer1)}
                 alt={item.name}
                 className="testimonial-card__avatar"
                 loading="lazy"

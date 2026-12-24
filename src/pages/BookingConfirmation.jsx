@@ -1,4 +1,5 @@
-import { useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useParams, useLocation } from 'react-router-dom';
 import { CheckCircle2, Printer, Home, SearchCheck, Calendar, Car, User, Wrench } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
@@ -8,14 +9,59 @@ import Breadcrumb from '../components/Breadcrumb';
 
 export default function BookingConfirmation() {
   const { id } = useParams();
-  const { bookings, settings } = useApp();
+  const location = useLocation();
+  const { bookings, settings, getBookingById } = useApp();
 
-  const booking = bookings.find((b) => b.id.toLowerCase() === String(id || '').toLowerCase());
+  const initialBooking =
+    location.state?.booking ||
+    bookings.find((b) => b.id.toLowerCase() === String(id || '').toLowerCase()) ||
+    null;
+
+  const [booking, setBooking] = useState(initialBooking);
+  const [loading, setLoading] = useState(!initialBooking);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      if (!id) {
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      try {
+        const fetched = await getBookingById(id);
+        if (active && fetched) {
+          setBooking(fetched);
+        }
+      } catch (err) {
+        console.error('[BookingConfirmation] Load failed:', err);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    load();
+    return () => {
+      active = false;
+    };
+  }, [id, getBookingById]);
 
   useDocumentTitle(
-    booking ? `Booking Confirmed – ${booking.id} | ${settings.companyName}` : `Booking Not Found | ${settings.companyName}`,
+    booking ? `Booking Confirmed – ${booking.id} | ${settings.companyName}` : `Booking Confirmation | ${settings.companyName}`,
     'View and print your AutoCare service appointment confirmation.'
   );
+
+  if (loading) {
+    return (
+      <section className="section">
+        <div className="container">
+          <div className="card" style={{ maxWidth: 580, margin: '0 auto', textAlign: 'center', padding: '48px 24px' }}>
+            <h2 style={{ marginBottom: 8 }}>Loading Booking Confirmation...</h2>
+            <p style={{ color: 'var(--text-muted)' }}>Retrieving record {id} from Firestore.</p>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   if (!booking) {
     return (
@@ -47,14 +93,13 @@ export default function BookingConfirmation() {
             ]}
           />
           <h1>Booking Confirmed</h1>
-          <p>Your appointment has been scheduled and saved. Keep your Booking ID handy for live tracking.</p>
+          <p>Your appointment has been scheduled and saved to Cloud Firestore. Keep your Booking ID handy for live tracking.</p>
         </div>
       </section>
 
       <section className="section section--light">
         <div className="container">
           <div className="card" style={{ maxWidth: 860, margin: '0 auto' }}>
-            {/* Success Banner */}
             <div
               style={{
                 display: 'flex',
@@ -96,7 +141,6 @@ export default function BookingConfirmation() {
               </span>
             </div>
 
-            {/* Details Grid */}
             <div className="form-grid-2" style={{ gap: 20, marginBottom: 24 }}>
               <div style={{ padding: 18, borderRadius: 'var(--radius-md)', background: 'var(--bg-light)' }}>
                 <h4 style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
@@ -163,7 +207,6 @@ export default function BookingConfirmation() {
               </div>
             </div>
 
-            {/* Amount Total Bar */}
             <div
               style={{
                 background: 'var(--navy-primary)',
@@ -198,7 +241,6 @@ export default function BookingConfirmation() {
               </div>
             </div>
 
-            {/* Actions */}
             <div
               className="no-print"
               style={{

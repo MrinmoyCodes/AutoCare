@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Plus, Pencil, Trash2, Clock, Check, Save } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { IMAGES } from '../assets';
 import { formatCurrency } from '../utils/helpers';
+import { resolveImageSrc } from '../utils/imageResolver';
 import Button from '../components/Button';
 import Modal from '../components/Modal';
 import ConfirmDialog from '../components/ConfirmDialog';
@@ -55,13 +56,22 @@ export default function ManageServices() {
   const [form, setForm] = useState(EMPTY_SERVICE);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
-  // Editable packages state
+  // Editable packages state synced with Firestore updates
   const [editablePackages, setEditablePackages] = useState(() =>
     packages.map((p) => ({
       ...p,
       featuresText: (p.features || []).join('\n'),
     }))
   );
+
+  useEffect(() => {
+    setEditablePackages(
+      packages.map((p) => ({
+        ...p,
+        featuresText: (p.features || []).join('\n'),
+      }))
+    );
+  }, [packages]);
 
   const openAddModal = () => {
     setEditingId(null);
@@ -87,7 +97,7 @@ export default function ManageServices() {
     setModalOpen(true);
   };
 
-  const handleSaveService = (e) => {
+  const handleSaveService = async (e) => {
     e.preventDefault();
     if (!form.title.trim() || !form.shortDescription.trim()) {
       showToast('Please provide a service title and short description.', 'error');
@@ -118,15 +128,20 @@ export default function ManageServices() {
       relatedSlugs: [],
     };
 
-    if (editingId) {
-      updateService(editingId, payload);
-    } else {
-      addService(payload);
+    try {
+      if (editingId) {
+        await updateService(editingId, payload);
+      } else {
+        await addService(payload);
+      }
+      setModalOpen(false);
+    } catch (err) {
+      console.error('[ManageServices] Save failed:', err);
+      showToast('Could not save service to Firestore.', 'error');
     }
-    setModalOpen(false);
   };
 
-  const handleSavePackages = () => {
+  const handleSavePackages = async () => {
     const formatted = editablePackages.map((p) => ({
       id: p.id,
       name: p.name.trim(),
@@ -138,7 +153,12 @@ export default function ManageServices() {
         .map((f) => f.trim())
         .filter(Boolean),
     }));
-    updatePackages(formatted);
+    try {
+      await updatePackages(formatted);
+    } catch (err) {
+      console.error('[ManageServices] Save packages failed:', err);
+      showToast('Could not save package pricing to Firestore.', 'error');
+    }
   };
 
   return (
@@ -191,7 +211,7 @@ export default function ManageServices() {
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                         <img
-                          src={srv.image}
+                          src={resolveImageSrc(srv.image, srv.imageKey)}
                           alt={srv.title}
                           style={{ width: 58, height: 42, borderRadius: 8, objectFit: 'cover' }}
                         />
@@ -245,7 +265,7 @@ export default function ManageServices() {
               <div key={srv.id} className="mobile-record-card">
                 <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
                   <img
-                    src={srv.image}
+                    src={resolveImageSrc(srv.image, srv.imageKey)}
                     alt={srv.title}
                     style={{ width: 64, height: 48, borderRadius: 8, objectFit: 'cover', flexShrink: 0 }}
                   />

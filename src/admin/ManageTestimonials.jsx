@@ -3,6 +3,7 @@ import { Plus, Pencil, Trash2, Star, Check, Eye, EyeOff } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { IMAGES } from '../assets';
+import { resolveImageSrc } from '../utils/imageResolver';
 import Button from '../components/Button';
 import Modal from '../components/Modal';
 import ConfirmDialog from '../components/ConfirmDialog';
@@ -59,18 +60,23 @@ export default function ManageTestimonials() {
     setModalOpen(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     if (!form.name.trim() || !form.quote.trim()) {
       showToast('Please enter customer name and review quote.', 'error');
       return;
     }
-    if (editingId) {
-      updateTestimonial(editingId, form);
-    } else {
-      addTestimonial(form);
+    try {
+      if (editingId) {
+        await updateTestimonial(editingId, form);
+      } else {
+        await addTestimonial(form);
+      }
+      setModalOpen(false);
+    } catch (err) {
+      console.error('[ManageTestimonials] Save failed:', err);
+      showToast('Could not save testimonial to Firestore.', 'error');
     }
-    setModalOpen(false);
   };
 
   return (
@@ -106,7 +112,7 @@ export default function ManageTestimonials() {
                   <td>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                       <img
-                        src={t.avatar}
+                        src={resolveImageSrc(t.avatar, t.imageKey, IMAGES.customer1)}
                         alt={t.name}
                         style={{ width: 42, height: 42, borderRadius: '50%', objectFit: 'cover' }}
                       />
@@ -165,7 +171,7 @@ export default function ManageTestimonials() {
               <div className="mobile-record-card__head">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <img
-                    src={t.avatar}
+                    src={resolveImageSrc(t.avatar, t.imageKey, IMAGES.customer1)}
                     alt={t.name}
                     style={{ width: 38, height: 38, borderRadius: '50%', objectFit: 'cover' }}
                   />

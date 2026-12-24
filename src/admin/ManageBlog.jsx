@@ -4,6 +4,7 @@ import { useApp } from '../context/AppContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { IMAGES } from '../assets';
 import { formatDate } from '../utils/helpers';
+import { resolveImageSrc } from '../utils/imageResolver';
 import Button from '../components/Button';
 import Modal from '../components/Modal';
 import ConfirmDialog from '../components/ConfirmDialog';
@@ -66,18 +67,23 @@ export default function ManageBlog() {
     setModalOpen(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     if (!form.title.trim() || !form.excerpt.trim() || !form.content.trim()) {
       showToast('Please enter title, excerpt, and article content.', 'error');
       return;
     }
-    if (editingId) {
-      updateBlogPost(editingId, form);
-    } else {
-      addBlogPost(form);
+    try {
+      if (editingId) {
+        await updateBlogPost(editingId, form);
+      } else {
+        await addBlogPost(form);
+      }
+      setModalOpen(false);
+    } catch (err) {
+      console.error('[ManageBlog] Save failed:', err);
+      showToast('Could not save blog article to Firestore.', 'error');
     }
-    setModalOpen(false);
   };
 
   return (
@@ -114,7 +120,7 @@ export default function ManageBlog() {
                   <td>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                       <img
-                        src={post.image}
+                        src={resolveImageSrc(post.image, post.imageKey, IMAGES.blogWorkshop)}
                         alt={post.title}
                         style={{ width: 64, height: 44, borderRadius: 8, objectFit: 'cover' }}
                       />
@@ -166,7 +172,7 @@ export default function ManageBlog() {
             <div key={post.id} className="mobile-record-card">
               <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
                 <img
-                  src={post.image}
+                  src={resolveImageSrc(post.image, post.imageKey, IMAGES.blogWorkshop)}
                   alt={post.title}
                   style={{ width: 68, height: 50, borderRadius: 8, objectFit: 'cover', flexShrink: 0 }}
                 />

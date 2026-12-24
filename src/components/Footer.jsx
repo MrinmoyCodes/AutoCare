@@ -10,13 +10,13 @@ export default function Footer() {
   const [email, setEmail] = useState('');
   const socials = settings?.socialLinks || {};
 
-  const handleSubscribe = (e) => {
+  const handleSubscribe = async (e) => {
     e.preventDefault();
     if (!isValidEmail(email)) {
       showToast('Please enter a valid email address.', 'error');
       return;
     }
-    const ok = subscribeNewsletter(email);
+    const ok = await subscribeNewsletter(email);
     if (ok) setEmail('');
   };
 

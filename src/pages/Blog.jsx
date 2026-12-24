@@ -4,6 +4,8 @@ import { Search, User, Calendar, Clock, ArrowRight, ChevronLeft, ChevronRight } 
 import { useApp } from '../context/AppContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { formatDate } from '../utils/helpers';
+import { resolveImageSrc } from '../utils/imageResolver';
+import { IMAGES } from '../assets';
 import Breadcrumb from '../components/Breadcrumb';
 import Button from '../components/Button';
 
@@ -90,7 +92,7 @@ export default function Blog() {
             >
               <div style={{ minHeight: 240 }}>
                 <img
-                  src={featuredPost.image}
+                  src={resolveImageSrc(featuredPost.image, featuredPost.imageKey, IMAGES.blogWorkshop)}
                   alt={featuredPost.title}
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 />
@@ -143,7 +145,7 @@ export default function Blog() {
                       <article key={post.id} className="blog-card">
                         <div className="blog-card__media">
                           <img
-                            src={post.image}
+                            src={resolveImageSrc(post.image, post.imageKey, IMAGES.blogWorkshop)}
                             alt={post.title}
                             className="blog-card__img"
                             loading="lazy"
@@ -276,7 +278,7 @@ export default function Blog() {
                       }}
                     >
                       <img
-                        src={post.image}
+                        src={resolveImageSrc(post.image, post.imageKey, IMAGES.blogWorkshop)}
                         alt={post.title}
                         style={{
                           width: 66,

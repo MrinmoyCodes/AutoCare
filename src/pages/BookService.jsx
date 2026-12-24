@@ -155,7 +155,7 @@ export default function BookService() {
     setStep((s) => Math.max(1, s - 1));
   };
 
-  const handleConfirmBooking = () => {
+  const handleConfirmBooking = async () => {
     if (isSubmitting) return;
 
     // Validate all steps again before final save
@@ -175,13 +175,19 @@ export default function BookService() {
     }
 
     setIsSubmitting(true);
-    const created = createBooking({
-      ...formData,
-      packageName: selectedPackage?.name || '',
-      estimatedAmount,
-    });
-    showToast(`Booking ${created.id} confirmed!`, 'success');
-    navigate(`/booking-confirmation/${created.id}`);
+    try {
+      const created = await createBooking({
+        ...formData,
+        packageName: selectedPackage?.name || '',
+        estimatedAmount,
+      });
+      showToast(`Booking ${created.id} confirmed!`, 'success');
+      navigate(`/booking-confirmation/${created.id}`, { state: { booking: created } });
+    } catch (err) {
+      console.error('[Booking] Create failed:', err);
+      showToast('Could not save booking to Firebase. Please check your connection and try again.', 'error');
+      setIsSubmitting(false);
+    }
   };
 
   return (

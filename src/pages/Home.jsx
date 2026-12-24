@@ -23,6 +23,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { IMAGES } from '../assets';
 import { TEAM_MEMBERS, FAQ_ITEMS } from '../utils/seedData';
 import { formatDate } from '../utils/helpers';
+import { resolveImageSrc } from '../utils/imageResolver';
 import { isValidEmail } from '../utils/validation';
 import Button from '../components/Button';
 import BookingForm from '../components/BookingForm';
@@ -53,13 +54,13 @@ export default function Home() {
   const publishedBlogs = blogPosts.filter((b) => b.published !== false).slice(0, 3);
   const homeFaqs = FAQ_ITEMS.slice(0, 5);
 
-  const handleNewsletter = (e) => {
+  const handleNewsletter = async (e) => {
     e.preventDefault();
     if (!isValidEmail(newsletterEmail)) {
       showToast('Please enter a valid email address.', 'error');
       return;
     }
-    const ok = subscribeNewsletter(newsletterEmail);
+    const ok = await subscribeNewsletter(newsletterEmail);
     if (ok) setNewsletterEmail('');
   };
 
@@ -531,7 +532,7 @@ export default function Home() {
                 <article key={post.id} className="blog-card">
                   <div className="blog-card__media">
                     <img
-                      src={post.image}
+                      src={resolveImageSrc(post.image, post.imageKey, IMAGES.blogWorkshop)}
                       alt={post.title}
                       className="blog-card__img"
                       loading="lazy"

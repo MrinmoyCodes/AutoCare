@@ -12,6 +12,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { formatCurrency } from '../utils/helpers';
+import { resolveImageSrc } from '../utils/imageResolver';
 import Button from './Button';
 
 const ICON_MAP = {
@@ -32,6 +33,7 @@ export function ServiceIcon({ iconKey, size = 20 }) {
 
 export default function ServiceCard({ service, variant = 'compact' }) {
   const navigate = useNavigate();
+  const imgSrc = resolveImageSrc(service.image, service.imageKey);
 
   const handleBookNow = () => {
     navigate('/book-service', {
@@ -44,7 +46,7 @@ export default function ServiceCard({ service, variant = 'compact' }) {
       <Link to={`/services/${service.slug}`} className="service-card" aria-label={service.title}>
         <div className="service-card__media">
           <img
-            src={service.image}
+            src={imgSrc}
             alt={service.title}
             className="service-card__img"
             loading="lazy"
@@ -69,7 +71,7 @@ export default function ServiceCard({ service, variant = 'compact' }) {
     <article className="service-card">
       <div className="service-card__media">
         <img
-          src={service.image}
+          src={imgSrc}
           alt={service.title}
           className="service-card__img"
           loading="lazy"
