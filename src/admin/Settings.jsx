@@ -1,8 +1,20 @@
 import { useState, useEffect } from 'react';
-import { Save, Download, Upload, RotateCcw, Mail, Bell, Database } from 'lucide-react';
+import {
+  Save,
+  Download,
+  Upload,
+  RotateCcw,
+  Mail,
+  Bell,
+  Database,
+  Send,
+  CheckCircle2,
+  AlertCircle,
+} from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { downloadFile, formatDate, getTodayISO } from '../utils/helpers';
+import { checkEmailNotificationStatus } from '../services/emailService';
 import Button from '../components/Button';
 
 export default function Settings() {
@@ -13,6 +25,7 @@ export default function Settings() {
     updateSettings,
     exportFirestoreDataToJSON,
     seedDemoData,
+    sendTestNotificationEmail,
     showToast,
   } = useApp();
 
@@ -20,6 +33,14 @@ export default function Settings() {
 
   const [tab, setTab] = useState('general');
   const [saving, setSaving] = useState(false);
+  const [emailStatus, setEmailStatus] = useState({
+    loading: true,
+    configured: false,
+    provider: 'brevo',
+    senderEmailMasked: '',
+  });
+  const [testEmailTo, setTestEmailTo] = useState(settings.email || 'admin@autocare.com');
+  const [sendingTest, setSendingTest] = useState(false);
   const [form, setForm] = useState({
     companyName: settings.companyName || 'AutoCare',
     tagline: settings.tagline || 'Car Service & Repair',
@@ -51,6 +72,33 @@ export default function Settings() {
       linkedin: settings.socialLinks?.linkedin || '',
     });
   }, [settings]);
+
+  useEffect(() => {
+    let active = true;
+    checkEmailNotificationStatus().then((status) => {
+      if (!active) return;
+      setEmailStatus({
+        loading: false,
+        configured: Boolean(status?.configured),
+        provider: status?.provider || 'brevo',
+        senderEmailMasked: status?.senderEmailMasked || '',
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleSendTestEmail = async (e) => {
+    e.preventDefault();
+    if (sendingTest) return;
+    setSendingTest(true);
+    try {
+      await sendTestNotificationEmail(testEmailTo.trim());
+    } finally {
+      setSendingTest(false);
+    }
+  };
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -112,6 +160,13 @@ export default function Settings() {
             onClick={() => setTab('general')}
           >
             Company &amp; Contact Settings
+          </button>
+          <button
+            type="button"
+            className={`admin-tab ${tab === 'notifications' ? 'active' : ''}`}
+            onClick={() => setTab('notifications')}
+          >
+            Email Notifications
           </button>
           <button
             type="button"
@@ -296,6 +351,111 @@ export default function Settings() {
               </div>
             </div>
           </form>
+        )}
+
+        {tab === 'notifications' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            <div className="admin-toolbar" style={{ marginBottom: 4 }}>
+              <div>
+                <h3 style={{ fontSize: '1.15rem' }}>
+                  Automated Booking &amp; Status Email Notifications (Brevo Free Tier)
+                </h3>
+                <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+                  Customers automatically receive a branded confirmation email upon booking and live updates whenever status changes.
+                </p>
+              </div>
+              <span
+                className={`badge ${
+                  emailStatus.loading
+                    ? 'badge--info'
+                    : emailStatus.configured
+                    ? 'badge--success'
+                    : 'badge--warning'
+                }`}
+                style={{ fontSize: '0.82rem', padding: '6px 12px', whiteSpace: 'nowrap' }}
+              >
+                {emailStatus.loading
+                  ? 'Checking status...'
+                  : emailStatus.configured
+                  ? `Connected (${emailStatus.senderEmailMasked || 'Brevo'})`
+                  : 'Setup Required (Free 300/day)'}
+              </span>
+            </div>
+
+            <div
+              style={{
+                padding: 18,
+                borderRadius: 'var(--radius-md)',
+                border: '1px solid var(--border-color)',
+                background: emailStatus.configured ? 'var(--success-bg)' : 'var(--bg-light)',
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 12,
+              }}
+            >
+              {emailStatus.configured ? (
+                <CheckCircle2 size={20} style={{ color: 'var(--success)', flexShrink: 0, marginTop: 2 }} />
+              ) : (
+                <AlertCircle size={20} style={{ color: 'var(--orange-primary)', flexShrink: 0, marginTop: 2 }} />
+              )}
+              <div style={{ fontSize: '0.88rem', lineHeight: 1.6 }}>
+                {emailStatus.configured ? (
+                  <>
+                    <strong>Email delivery is active via Brevo.</strong> Confirmation emails trigger
+                    automatically after booking creation, and status update emails trigger when you
+                    change any booking status in <strong>Manage Bookings</strong> (or click the mail
+                    icon to resend manually).
+                  </>
+                ) : (
+                  <>
+                    <strong>Server email credentials are not configured yet.</strong> Bookings still
+                    save cleanly to Firestore without interruption. Add these 2 environment variables in
+                    your local <code>.env</code> and <strong>Vercel &rarr; Environment Variables</strong>{' '}
+                    (without <code>VITE_</code> prefix), then redeploy:
+                    <ul style={{ marginTop: 8, paddingLeft: 18 }}>
+                      <li>
+                        <code>BREVO_API_KEY</code> — from Brevo Dashboard &rarr; SMTP &amp; API &rarr;
+                        API Keys (free 300 emails/day)
+                      </li>
+                      <li>
+                        <code>BREVO_SENDER_EMAIL</code> — your verified Gmail or sender address in Brevo
+                      </li>
+                    </ul>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <form
+              onSubmit={handleSendTestEmail}
+              style={{
+                padding: 20,
+                borderRadius: 'var(--radius-md)',
+                border: '1px solid var(--border-color)',
+                background: 'var(--white)',
+              }}
+            >
+              <h4 style={{ marginBottom: 6, fontSize: '1rem' }}>Send Test Notification Email</h4>
+              <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginBottom: 14 }}>
+                Verify your Brevo connection anytime by sending a sample AutoCare email to an inbox you
+                can check.
+              </p>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                <input
+                  type="email"
+                  className="form-control"
+                  style={{ flex: 1, minWidth: 240 }}
+                  placeholder="Enter recipient email address"
+                  value={testEmailTo}
+                  onChange={(e) => setTestEmailTo(e.target.value)}
+                  required
+                />
+                <Button type="submit" disabled={sendingTest || !emailStatus.configured}>
+                  <Send size={15} /> {sendingTest ? 'Sending Test...' : 'Send Test Email'}
+                </Button>
+              </div>
+            </form>
+          </div>
         )}
 
         {tab === 'inbox' && (

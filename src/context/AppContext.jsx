@@ -26,6 +26,7 @@ import {
 import { SEED_DATA } from '../utils/seedData';
 import { generateUniqueId, slugify } from '../utils/helpers';
 import { normalizePhone } from '../utils/validation';
+import { sendBookingEmailNotification } from '../services/emailService';
 
 const AppContext = createContext(null);
 
@@ -186,7 +187,12 @@ export function AppProvider({ children }) {
     };
 
     await createBookingInFirestore(newBooking, customerPayload);
-    return newBooking;
+    const emailNotification = await sendBookingEmailNotification({
+      event: 'created',
+      bookingId: newBooking.id,
+      phone: newBooking.phone,
+    });
+    return { ...newBooking, emailNotification };
   }, []);
 
   const getBookingById = useCallback(async (id) => {
@@ -194,9 +200,84 @@ export function AppProvider({ children }) {
   }, []);
 
   const updateBookingStatus = useCallback(
-    async (bookingId, status) => {
+    async (bookingId, status, options = {}) => {
       await updateBookingStatusInFirestore(bookingId, status);
-      showToast(`Booking ${bookingId} updated to "${status}".`, 'success');
+      const emailNotification = await sendBookingEmailNotification({
+        event: 'status_updated',
+        bookingId,
+        expectedStatus: status,
+        phone: options.phone,
+      });
+
+      if (emailNotification?.sent) {
+        showToast(
+          `Booking ${bookingId} updated to "${status}" & email sent to ${
+            emailNotification.recipient || 'customer'
+          }.`,
+          'success'
+        );
+      } else if (emailNotification?.error) {
+        showToast(
+          `Booking ${bookingId} updated to "${status}", but email notification failed: ${emailNotification.error}`,
+          'info'
+        );
+      } else {
+        showToast(`Booking ${bookingId} updated to "${status}".`, 'success');
+      }
+
+      return { emailNotification };
+    },
+    [showToast]
+  );
+
+  const resendBookingEmail = useCallback(
+    async (bookingId) => {
+      const emailNotification = await sendBookingEmailNotification({
+        event: 'resend',
+        bookingId,
+      });
+
+      if (emailNotification?.sent) {
+        showToast(
+          `Booking email for ${bookingId} sent to ${emailNotification.recipient || 'customer'}.`,
+          'success'
+        );
+      } else if (emailNotification?.skipped) {
+        showToast(
+          emailNotification.reason || 'Email notifications are not configured yet.',
+          'info'
+        );
+      } else {
+        showToast(emailNotification?.error || 'Failed to send booking email.', 'error');
+      }
+
+      return emailNotification;
+    },
+    [showToast]
+  );
+
+  const sendTestNotificationEmail = useCallback(
+    async (toEmail) => {
+      const emailNotification = await sendBookingEmailNotification({
+        event: 'test',
+        toEmail,
+      });
+
+      if (emailNotification?.sent) {
+        showToast(
+          `Test email delivered to ${emailNotification.recipient || toEmail}!`,
+          'success'
+        );
+      } else if (emailNotification?.skipped) {
+        showToast(
+          emailNotification.reason || 'Email notifications are not configured yet.',
+          'info'
+        );
+      } else {
+        showToast(emailNotification?.error || 'Failed to send test email.', 'error');
+      }
+
+      return emailNotification;
     },
     [showToast]
   );
@@ -478,6 +559,8 @@ export function AppProvider({ children }) {
       createBooking,
       getBookingById,
       updateBookingStatus,
+      resendBookingEmail,
+      sendTestNotificationEmail,
       deleteBooking,
       addService,
       updateService,
@@ -515,6 +598,8 @@ export function AppProvider({ children }) {
       createBooking,
       getBookingById,
       updateBookingStatus,
+      resendBookingEmail,
+      sendTestNotificationEmail,
       deleteBooking,
       addService,
       updateService,

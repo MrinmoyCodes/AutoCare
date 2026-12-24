@@ -87,7 +87,7 @@ export default function TrackBooking() {
   const handleCancelConfirmed = async () => {
     if (!foundBooking) return;
     try {
-      await updateBookingStatus(foundBooking.id, 'Cancelled');
+      await updateBookingStatus(foundBooking.id, 'Cancelled', { phone: foundBooking.phone });
       setFoundBooking((prev) => (prev ? { ...prev, status: 'Cancelled' } : null));
     } catch (err) {
       console.error('[TrackBooking] cancel failed:', err);

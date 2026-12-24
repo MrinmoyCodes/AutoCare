@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, useLocation } from 'react-router-dom';
-import { CheckCircle2, Printer, Home, SearchCheck, Calendar, Car, User, Wrench } from 'lucide-react';
+import { CheckCircle2, Printer, Home, SearchCheck, Calendar, Car, User, Wrench, Mail } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { formatCurrency, formatDate, getStatusVariant } from '../utils/helpers';
@@ -140,6 +140,29 @@ export default function BookingConfirmation() {
                 Status: {booking.status}
               </span>
             </div>
+
+            {location.state?.emailNotification?.sent && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '12px 16px',
+                  borderRadius: 'var(--radius-md)',
+                  background: 'var(--success-bg)',
+                  color: 'var(--success)',
+                  fontSize: '0.88rem',
+                  fontWeight: 500,
+                  marginBottom: 20,
+                }}
+              >
+                <Mail size={18} style={{ flexShrink: 0 }} />
+                <span>
+                  A booking confirmation email has been sent to <strong>{booking.email}</strong>.
+                  You&apos;ll also receive updates by email as your service progresses.
+                </span>
+              </div>
+            )}
 
             <div className="form-grid-2" style={{ gap: 20, marginBottom: 24 }}>
               <div style={{ padding: 18, borderRadius: 'var(--radius-md)', background: 'var(--bg-light)' }}>

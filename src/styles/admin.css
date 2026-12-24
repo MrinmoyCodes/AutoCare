@@ -186,8 +186,8 @@
 
 .admin-main .data-table th,
 .admin-main .data-table td {
-  padding: 11px 12px;
-  font-size: 0.84rem;
+  padding: 10px 9px;
+  font-size: 0.82rem;
 }
 
 .admin-kpi-grid {
@@ -255,7 +255,12 @@
 .admin-action-btns {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+}
+
+.admin-main .data-table .icon-btn {
+  width: 30px;
+  height: 30px;
 }
 
 .icon-btn {

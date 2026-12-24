@@ -181,8 +181,18 @@ export default function BookService() {
         packageName: selectedPackage?.name || '',
         estimatedAmount,
       });
-      showToast(`Booking ${created.id} confirmed!`, 'success');
-      navigate(`/booking-confirmation/${created.id}`, { state: { booking: created } });
+      const { emailNotification, ...bookingRecord } = created;
+      if (emailNotification?.sent) {
+        showToast(
+          `Booking ${bookingRecord.id} confirmed! Confirmation email sent to ${bookingRecord.email}.`,
+          'success'
+        );
+      } else {
+        showToast(`Booking ${bookingRecord.id} confirmed!`, 'success');
+      }
+      navigate(`/booking-confirmation/${bookingRecord.id}`, {
+        state: { booking: bookingRecord, emailNotification },
+      });
     } catch (err) {
       console.error('[Booking] Create failed:', err);
       showToast('Could not save booking to Firebase. Please check your connection and try again.', 'error');

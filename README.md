@@ -28,10 +28,15 @@ npm run build
 
 ## Deploy to Vercel
 
-This project includes [vercel.json](./vercel.json) with an SPA rewrite rule (`/(.*) -> /index.html`) so all React Router routes and browser refreshes work out of the box.
+This project includes [vercel.json](./vercel.json) with an SPA rewrite rule (`/((?!api/).*) -> /index.html`) so all React Router routes work cleanly alongside `/api/send-booking-email`.
 
 ### Important: Environment Variables in Vercel
 Add the `VITE_FIREBASE_*` keys from `.env.example` under **Project Settings → Environment Variables** in Vercel (and add your Vercel domain to **Firebase Console → Authentication → Settings → Authorized domains**).
+
+For free automated booking confirmation & status update emails (**Brevo — 300 emails/day free, no custom domain needed**), also add:
+- `BREVO_API_KEY` (from Brevo → SMTP & API → API Keys)
+- `BREVO_SENDER_EMAIL` (verified sender email in Brevo)
+- `BREVO_SENDER_NAME` (optional, e.g., `AutoCare Car Service & Repair`)
 
 ### Option 1: Vercel CLI
 ```bash

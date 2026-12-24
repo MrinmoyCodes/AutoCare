@@ -165,17 +165,7 @@ service cloud.firestore {
          exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
 
-    // Validate required fields exist in request payload
-    function hasRequiredFields(fields) {
-      return request.resource.data.keys().hasAll(fields);
-    }
-
-    // Validate document contains only explicitly permitted fields
-    function hasOnlyAllowedFields(fields) {
-      return request.resource.data.keys().hasOnly(fields);
-    }
-
-    // Ensure immutable fields (when present on original doc) remain unchanged
+    // Ensure immutable fields remain unchanged on update
     function areImmutableFieldsUnchanged(fields) {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
     }
@@ -184,21 +174,6 @@ service cloud.firestore {
     function immutableIfPresent(field) {
       return !(field in resource.data) ||
         (field in request.resource.data && request.resource.data[field] == resource.data[field]);
-    }
-
-    // Validate string length bounds on request payload
-    function validStringLength(field, minLen, maxLen) {
-      return request.resource.data[field] is string &&
-        request.resource.data[field].size() >= minLen &&
-        request.resource.data[field].size() <= maxLen;
-    }
-
-    // Validate optional string length bounds on request payload
-    function isValidOptionalString(field, minLen, maxLen) {
-      return !(field in request.resource.data) ||
-        (request.resource.data[field] is string &&
-         request.resource.data[field].size() >= minLen &&
-         request.resource.data[field].size() <= maxLen);
     }
 
     // Validate image URL, root-relative Vite asset path, or base64 data URI
@@ -219,67 +194,28 @@ service cloud.firestore {
         email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
     }
 
-    // Validate phone number format (10-digit normalized or formatted)
-    function isValidPhone(phone) {
-      return phone is string &&
-        phone.matches("^[0-9+\\-\\s()]{10,18}$");
-    }
-
-    // Validate postal PIN code format
-    function isValidPinCode(pin) {
-      return pin is string &&
-        pin.matches("^[0-9]{5,10}$");
-    }
-
-    // Validate ISO 8601 date-time string format
-    function isValidDateString(dateStr) {
-      return dateStr is string &&
-        dateStr.size() >= 19 &&
-        dateStr.size() <= 40 &&
-        dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2})?$");
-    }
-
-    // Validate YYYY-MM-DD calendar date string format
-    function isValidShortDateString(dateStr) {
-      return dateStr is string &&
-        dateStr.matches("^\\d{4}-\\d{2}-\\d{2}$");
-    }
-
-    // Validate Firestore Timestamp, YYYY-MM-DD date string, or ISO 8601 string
+    // Validate Firestore Timestamp, YYYY-MM-DD date string, or ISO 8601 string (self-contained: 1 call)
     function isValidDateOrTimestamp(val) {
       return val is timestamp ||
-        isValidShortDateString(val) ||
-        isValidDateString(val);
+        (val is string && val.size() >= 10 && val.size() <= 40 &&
+         (val.matches("^\\d{4}-\\d{2}-\\d{2}$") ||
+          val.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2})?$")));
     }
 
-    // Validate timestamp is recent (within -10m to +5m of server time) or valid ISO/date string
+    // Validate timestamp is recent (within -10m to +5m of server time) or valid ISO/date string (self-contained: 1 call)
     function isRecentTimestampOrDateString(val) {
       return (val is timestamp &&
               val > request.time - duration.value(10, 'm') &&
               val <= request.time + duration.value(5, 'm')) ||
-        isValidShortDateString(val) ||
-        isValidDateString(val);
+        (val is string && val.size() >= 10 && val.size() <= 40 &&
+         (val.matches("^\\d{4}-\\d{2}-\\d{2}$") ||
+          val.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2})?$")));
     }
 
-    // Validate positive number on payload field
-    function isPositive(field) {
-      return request.resource.data[field] is number && request.resource.data[field] > 0;
-    }
-
-    // Validate generic bounded list
-    function isValidList(listVal, maxSize) {
-      return listVal is list && listVal.size() <= maxSize;
-    }
-
-    // Validate bounded string list concisely (checks list type, max size, and first element if non-empty)
-    function isValidBoundedStringList(arr, maxSize, maxItemLen) {
-      return isValidList(arr, maxSize) &&
-        (arr.size() == 0 || (arr[0] is string && arr[0].size() <= maxItemLen));
-    }
-
-    // Validate list of up to 20 bounded strings (inspecting every item for public inputs)
+    // Validate list of up to 20 bounded strings (inspecting every item for public inputs, self-contained: 1 call)
     function isValidStringList20(arr, minLen, maxLen) {
-      return isValidList(arr, 20) &&
+      return arr is list &&
+        arr.size() <= 20 &&
         (arr.size() <= 0 || (arr[0] is string && arr[0].size() >= minLen && arr[0].size() <= maxLen)) &&
         (arr.size() <= 1 || (arr[1] is string && arr[1].size() >= minLen && arr[1].size() <= maxLen)) &&
         (arr.size() <= 2 || (arr[2] is string && arr[2].size() >= minLen && arr[2].size() <= maxLen)) &&
@@ -307,45 +243,42 @@ service cloud.firestore {
     // ===============================================================
 
     function isValidService(data) {
-      return hasRequiredFields(['title', 'slug', 'category', 'price', 'duration', 'shortDescription']) &&
-        hasOnlyAllowedFields([
+      return data.keys().hasAll(['title', 'slug', 'category', 'price', 'duration', 'shortDescription']) &&
+        data.keys().hasOnly([
           'id', 'slug', 'title', 'category', 'iconKey', 'image', 'price',
           'duration', 'shortDescription', 'fullDescription', 'problems',
           'included', 'benefits', 'relatedSlugs', 'createdAt', 'updatedAt'
         ]) &&
-        isValidOptionalString('id', 1, 60) &&
-        validStringLength('slug', 1, 160) &&
+        (!('id' in data) || (data.id is string && data.id.size() >= 1 && data.id.size() <= 60)) &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 160 &&
         data.slug.matches("^[a-z0-9-]{1,160}$") &&
-        validStringLength('title', 1, 140) &&
-        validStringLength('category', 1, 80) &&
-        isValidOptionalString('iconKey', 1, 40) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+        (!('iconKey' in data) || (data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 40)) &&
         (!('image' in data) || isValidImageSource(data.image, 5000)) &&
-        isPositive('price') &&
-        data.price <= 10000000 &&
-        validStringLength('duration', 1, 60) &&
-        validStringLength('shortDescription', 1, 500) &&
-        isValidOptionalString('fullDescription', 0, 5000) &&
-        (!('problems' in data) || isValidBoundedStringList(data.problems, 25, 300)) &&
-        (!('included' in data) || isValidBoundedStringList(data.included, 25, 300)) &&
-        (!('benefits' in data) || isValidBoundedStringList(data.benefits, 25, 300)) &&
-        (!('relatedSlugs' in data) || isValidBoundedStringList(data.relatedSlugs, 20, 160)) &&
+        data.price is number && data.price > 0 && data.price <= 10000000 &&
+        data.duration is string && data.duration.size() >= 1 && data.duration.size() <= 60 &&
+        data.shortDescription is string && data.shortDescription.size() >= 1 && data.shortDescription.size() <= 500 &&
+        (!('fullDescription' in data) || (data.fullDescription is string && data.fullDescription.size() <= 5000)) &&
+        (!('problems' in data) || (data.problems is list && data.problems.size() <= 25 && (data.problems.size() == 0 || (data.problems[0] is string && data.problems[0].size() <= 300)))) &&
+        (!('included' in data) || (data.included is list && data.included.size() <= 25 && (data.included.size() == 0 || (data.included[0] is string && data.included[0].size() <= 300)))) &&
+        (!('benefits' in data) || (data.benefits is list && data.benefits.size() <= 25 && (data.benefits.size() == 0 || (data.benefits[0] is string && data.benefits[0].size() <= 300)))) &&
+        (!('relatedSlugs' in data) || (data.relatedSlugs is list && data.relatedSlugs.size() <= 20 && (data.relatedSlugs.size() == 0 || (data.relatedSlugs[0] is string && data.relatedSlugs[0].size() <= 160)))) &&
         (!('createdAt' in data) || isValidDateOrTimestamp(data.createdAt)) &&
         (!('updatedAt' in data) || isValidDateOrTimestamp(data.updatedAt));
     }
 
     function isValidTestimonial(data) {
-      return hasRequiredFields(['name', 'rating', 'quote', 'enabled']) &&
-        hasOnlyAllowedFields([
+      return data.keys().hasAll(['name', 'rating', 'quote', 'enabled']) &&
+        data.keys().hasOnly([
           'id', 'name', 'vehicle', 'rating', 'quote',
           'avatar', 'enabled', 'createdAt', 'updatedAt'
         ]) &&
-        isValidOptionalString('id', 1, 60) &&
-        validStringLength('name', 1, 100) &&
-        isValidOptionalString('vehicle', 0, 100) &&
-        data.rating is number &&
-        data.rating >= 1 &&
-        data.rating <= 5 &&
-        validStringLength('quote', 1, 1000) &&
+        (!('id' in data) || (data.id is string && data.id.size() >= 1 && data.id.size() <= 60)) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        (!('vehicle' in data) || (data.vehicle is string && data.vehicle.size() <= 100)) &&
+        data.rating is number && data.rating >= 1 && data.rating <= 5 &&
+        data.quote is string && data.quote.size() >= 1 && data.quote.size() <= 1000 &&
         (!('avatar' in data) || isValidImageSource(data.avatar, 5000)) &&
         data.enabled is bool &&
         (!('createdAt' in data) || isValidDateOrTimestamp(data.createdAt)) &&
@@ -353,24 +286,24 @@ service cloud.firestore {
     }
 
     function isValidBlogPost(data) {
-      return hasRequiredFields(['title', 'slug', 'category', 'author', 'published', 'excerpt', 'content']) &&
-        hasOnlyAllowedFields([
+      return data.keys().hasAll(['title', 'slug', 'category', 'author', 'published', 'excerpt', 'content']) &&
+        data.keys().hasOnly([
           'id', 'slug', 'title', 'category', 'author', 'date',
           'readTime', 'image', 'published', 'excerpt', 'content',
           'createdAt', 'updatedAt'
         ]) &&
-        isValidOptionalString('id', 1, 60) &&
-        validStringLength('slug', 1, 180) &&
+        (!('id' in data) || (data.id is string && data.id.size() >= 1 && data.id.size() <= 60)) &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 180 &&
         data.slug.matches("^[a-z0-9-]{1,180}$") &&
-        validStringLength('title', 1, 200) &&
-        validStringLength('category', 1, 80) &&
-        validStringLength('author', 1, 100) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+        data.author is string && data.author.size() >= 1 && data.author.size() <= 100 &&
         (!('date' in data) || isValidDateOrTimestamp(data.date)) &&
-        isValidOptionalString('readTime', 0, 40) &&
+        (!('readTime' in data) || (data.readTime is string && data.readTime.size() <= 40)) &&
         (!('image' in data) || isValidImageSource(data.image, 5000)) &&
         data.published is bool &&
-        validStringLength('excerpt', 1, 600) &&
-        validStringLength('content', 1, 50000) &&
+        data.excerpt is string && data.excerpt.size() >= 1 && data.excerpt.size() <= 600 &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 50000 &&
         (!('createdAt' in data) || isValidDateOrTimestamp(data.createdAt)) &&
         (!('updatedAt' in data) || isValidDateOrTimestamp(data.updatedAt));
     }
@@ -433,9 +366,50 @@ service cloud.firestore {
         (!('updatedAt' in data) || isValidDateOrTimestamp(data.updatedAt));
     }
 
-    function isValidBookingStatus(status) {
-      return status is string &&
-        status in [
+    function isValidBooking(bookingId, data) {
+      return data.keys().hasAll([
+          'id', 'customerName', 'email', 'phone', 'address', 'city', 'pinCode',
+          'carBrand', 'carModel', 'registrationNumber', 'fuelType',
+          'manufacturingYear', 'preferredDate', 'timeSlot', 'pickupDrop',
+          'estimatedAmount', 'status', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'customerId', 'customerName', 'email', 'phone', 'address',
+          'city', 'pinCode', 'carBrand', 'carModel', 'registrationNumber',
+          'fuelType', 'manufacturingYear', 'serviceCategory', 'packageId',
+          'packageName', 'additionalServices', 'preferredDate', 'timeSlot',
+          'pickupDrop', 'notes', 'estimatedAmount', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && data.id.size() >= 3 && data.id.size() <= 50 &&
+        data.id == bookingId &&
+        (!('customerId' in data) || (data.customerId is string && data.customerId.size() <= 60)) &&
+        data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100 &&
+        isValidEmail(data.email) &&
+        data.phone is string && data.phone.matches("^[0-9+\\-\\s()]{10,18}$") &&
+        data.address is string && data.address.size() >= 3 && data.address.size() <= 300 &&
+        data.city is string && data.city.size() >= 2 && data.city.size() <= 80 &&
+        data.pinCode is string && data.pinCode.matches("^[0-9]{5,10}$") &&
+        data.carBrand is string && data.carBrand.size() >= 2 && data.carBrand.size() <= 60 &&
+        data.carModel is string && data.carModel.size() >= 1 && data.carModel.size() <= 80 &&
+        data.registrationNumber is string && data.registrationNumber.size() >= 4 && data.registrationNumber.size() <= 20 &&
+        data.fuelType is string &&
+        data.fuelType in ['Petrol', 'Diesel', 'CNG', 'Hybrid', 'Electric'] &&
+        ((data.manufacturingYear is string && data.manufacturingYear.matches("^(199[0-9]|20[0-9]{2})$")) ||
+         (data.manufacturingYear is int && data.manufacturingYear >= 1990 && data.manufacturingYear <= 2035)) &&
+        (!('serviceCategory' in data) || (data.serviceCategory is string && data.serviceCategory.size() <= 80)) &&
+        (!('packageId' in data) || (data.packageId is string && data.packageId.size() <= 50)) &&
+        (!('packageName' in data) || (data.packageName is string && data.packageName.size() <= 100)) &&
+        (!('additionalServices' in data) || isValidStringList20(data.additionalServices, 1, 120)) &&
+        data.preferredDate is string && data.preferredDate.matches("^\\d{4}-\\d{2}-\\d{2}$") &&
+        data.timeSlot is string && data.timeSlot.size() >= 3 && data.timeSlot.size() <= 50 &&
+        data.pickupDrop is string && data.pickupDrop.size() >= 3 && data.pickupDrop.size() <= 100 &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
+        data.estimatedAmount is number &&
+        data.estimatedAmount >= 0 &&
+        data.estimatedAmount <= 10000000 &&
+        data.status is string &&
+        data.status in [
           'Booking Confirmed',
           'Vehicle Received',
           'Inspection in Progress',
@@ -444,86 +418,41 @@ service cloud.firestore {
           'Ready for Delivery',
           'Completed',
           'Cancelled'
-        ];
-    }
-
-    function isValidBooking(bookingId, data) {
-      return hasRequiredFields([
-          'id', 'customerName', 'email', 'phone', 'address', 'city', 'pinCode',
-          'carBrand', 'carModel', 'registrationNumber', 'fuelType',
-          'manufacturingYear', 'preferredDate', 'timeSlot', 'pickupDrop',
-          'estimatedAmount', 'status', 'createdAt'
-        ]) &&
-        hasOnlyAllowedFields([
-          'id', 'customerId', 'customerName', 'email', 'phone', 'address',
-          'city', 'pinCode', 'carBrand', 'carModel', 'registrationNumber',
-          'fuelType', 'manufacturingYear', 'serviceCategory', 'packageId',
-          'packageName', 'additionalServices', 'preferredDate', 'timeSlot',
-          'pickupDrop', 'notes', 'estimatedAmount', 'status',
-          'createdAt', 'updatedAt'
-        ]) &&
-        validStringLength('id', 3, 50) &&
-        data.id == bookingId &&
-        isValidOptionalString('customerId', 0, 60) &&
-        validStringLength('customerName', 2, 100) &&
-        isValidEmail(data.email) &&
-        isValidPhone(data.phone) &&
-        validStringLength('address', 3, 300) &&
-        validStringLength('city', 2, 80) &&
-        isValidPinCode(data.pinCode) &&
-        validStringLength('carBrand', 2, 60) &&
-        validStringLength('carModel', 1, 80) &&
-        validStringLength('registrationNumber', 4, 20) &&
-        data.fuelType is string &&
-        data.fuelType in ['Petrol', 'Diesel', 'CNG', 'Hybrid', 'Electric'] &&
-        ((data.manufacturingYear is string && data.manufacturingYear.matches("^(199[0-9]|20[0-9]{2})$")) ||
-         (data.manufacturingYear is int && data.manufacturingYear >= 1990 && data.manufacturingYear <= 2035)) &&
-        isValidOptionalString('serviceCategory', 0, 80) &&
-        isValidOptionalString('packageId', 0, 50) &&
-        isValidOptionalString('packageName', 0, 100) &&
-        (!('additionalServices' in data) || isValidStringList20(data.additionalServices, 1, 120)) &&
-        isValidShortDateString(data.preferredDate) &&
-        validStringLength('timeSlot', 3, 50) &&
-        validStringLength('pickupDrop', 3, 100) &&
-        isValidOptionalString('notes', 0, 1000) &&
-        data.estimatedAmount is number &&
-        data.estimatedAmount >= 0 &&
-        data.estimatedAmount <= 10000000 &&
-        isValidBookingStatus(data.status) &&
+        ] &&
         isValidDateOrTimestamp(data.createdAt) &&
         (!('updatedAt' in data) || isValidDateOrTimestamp(data.updatedAt));
     }
 
     function isValidCustomer(data) {
-      return hasRequiredFields(['id', 'name', 'email', 'phone', 'address', 'city', 'pinCode', 'createdAt']) &&
-        hasOnlyAllowedFields(['id', 'name', 'email', 'phone', 'address', 'city', 'pinCode', 'createdAt', 'updatedAt']) &&
-        validStringLength('id', 3, 60) &&
-        validStringLength('name', 2, 100) &&
+      return data.keys().hasAll(['id', 'name', 'email', 'phone', 'address', 'city', 'pinCode', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'name', 'email', 'phone', 'address', 'city', 'pinCode', 'createdAt', 'updatedAt']) &&
+        data.id is string && data.id.size() >= 3 && data.id.size() <= 60 &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
         isValidEmail(data.email) &&
-        isValidPhone(data.phone) &&
-        validStringLength('address', 3, 300) &&
-        validStringLength('city', 2, 80) &&
-        isValidPinCode(data.pinCode) &&
+        data.phone is string && data.phone.matches("^[0-9+\\-\\s()]{10,18}$") &&
+        data.address is string && data.address.size() >= 3 && data.address.size() <= 300 &&
+        data.city is string && data.city.size() >= 2 && data.city.size() <= 80 &&
+        data.pinCode is string && data.pinCode.matches("^[0-9]{5,10}$") &&
         isValidDateOrTimestamp(data.createdAt) &&
         (!('updatedAt' in data) || isValidDateOrTimestamp(data.updatedAt));
     }
 
     function isValidContactMessage(data) {
-      return hasRequiredFields(['id', 'name', 'email', 'phone', 'subject', 'message', 'createdAt']) &&
-        hasOnlyAllowedFields(['id', 'name', 'email', 'phone', 'subject', 'message', 'createdAt']) &&
-        validStringLength('id', 3, 60) &&
-        validStringLength('name', 2, 100) &&
+      return data.keys().hasAll(['id', 'name', 'email', 'phone', 'subject', 'message', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'name', 'email', 'phone', 'subject', 'message', 'createdAt']) &&
+        data.id is string && data.id.size() >= 3 && data.id.size() <= 60 &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
         isValidEmail(data.email) &&
-        isValidPhone(data.phone) &&
-        validStringLength('subject', 1, 200) &&
-        validStringLength('message', 1, 5000) &&
+        data.phone is string && data.phone.matches("^[0-9+\\-\\s()]{10,18}$") &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 200 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 5000 &&
         isValidDateOrTimestamp(data.createdAt);
     }
 
     function isValidNewsletterSubscriber(data) {
-      return hasRequiredFields(['id', 'email', 'subscribedAt']) &&
-        hasOnlyAllowedFields(['id', 'email', 'subscribedAt']) &&
-        validStringLength('id', 3, 120) &&
+      return data.keys().hasAll(['id', 'email', 'subscribedAt']) &&
+        data.keys().hasOnly(['id', 'email', 'subscribedAt']) &&
+        data.id is string && data.id.size() >= 3 && data.id.size() <= 120 &&
         isValidEmail(data.email) &&
         isValidDateOrTimestamp(data.subscribedAt);
     }

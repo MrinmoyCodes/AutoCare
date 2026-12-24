@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Search, Eye, Trash2, XCircle } from 'lucide-react';
+import { Search, Eye, Trash2, XCircle, Mail } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import {
@@ -13,7 +13,7 @@ import Modal from '../components/Modal';
 import ConfirmDialog from '../components/ConfirmDialog';
 
 export default function ManageBookings() {
-  const { bookings, settings, updateBookingStatus, deleteBooking } = useApp();
+  const { bookings, settings, updateBookingStatus, resendBookingEmail, deleteBooking, showToast } = useApp();
 
   useDocumentTitle(`Manage Bookings | ${settings.companyName} Admin`);
 
@@ -22,6 +22,26 @@ export default function ManageBookings() {
   const [dateFilter, setDateFilter] = useState('');
   const [selectedBooking, setSelectedBooking] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [sendingEmailId, setSendingEmailId] = useState('');
+
+  const handleResendEmail = async (bookingId) => {
+    if (sendingEmailId) return;
+    setSendingEmailId(bookingId);
+    try {
+      await resendBookingEmail(bookingId);
+    } finally {
+      setSendingEmailId('');
+    }
+  };
+
+  const handleStatusChange = async (bookingId, nextStatus) => {
+    try {
+      await updateBookingStatus(bookingId, nextStatus);
+    } catch (err) {
+      console.error('[ManageBookings] Status update failed:', err);
+      showToast(err?.message || 'Could not update booking status. Please try again.', 'error');
+    }
+  };
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -143,7 +163,7 @@ export default function ManageBookings() {
                     <div>{formatDate(b.preferredDate)}</div>
                     <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{b.timeSlot}</div>
                   </td>
-                  <td style={{ maxWidth: 200, fontSize: '0.82rem' }}>
+                  <td style={{ maxWidth: 165, fontSize: '0.8rem' }}>
                     {b.packageName && <div><strong>{b.packageName}</strong></div>}
                     {b.additionalServices?.length > 0 && (
                       <div style={{ color: 'var(--text-muted)' }}>
@@ -155,9 +175,9 @@ export default function ManageBookings() {
                   <td>
                     <select
                       className="form-control"
-                      style={{ height: 36, fontSize: '0.82rem', minWidth: 165 }}
+                      style={{ height: 34, fontSize: '0.8rem', minWidth: 146, padding: '0 8px' }}
                       value={b.status}
-                      onChange={(e) => updateBookingStatus(b.id, e.target.value)}
+                      onChange={(e) => handleStatusChange(b.id, e.target.value)}
                       aria-label={`Status for ${b.id}`}
                     >
                       {BOOKING_STATUSES.map((st) => (
@@ -177,12 +197,21 @@ export default function ManageBookings() {
                       >
                         <Eye size={15} />
                       </button>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        title="Send booking status email"
+                        disabled={sendingEmailId === b.id}
+                        onClick={() => handleResendEmail(b.id)}
+                      >
+                        <Mail size={15} />
+                      </button>
                       {b.status !== 'Cancelled' && b.status !== 'Completed' && (
                         <button
                           type="button"
                           className="icon-btn"
                           title="Cancel booking"
-                          onClick={() => updateBookingStatus(b.id, 'Cancelled')}
+                          onClick={() => handleStatusChange(b.id, 'Cancelled')}
                         >
                           <XCircle size={15} />
                         </button>
@@ -246,7 +275,7 @@ export default function ManageBookings() {
                   className="form-control"
                   style={{ height: 38, fontSize: '0.84rem', background: '#fff' }}
                   value={b.status}
-                  onChange={(e) => updateBookingStatus(b.id, e.target.value)}
+                  onChange={(e) => handleStatusChange(b.id, e.target.value)}
                 >
                   {BOOKING_STATUSES.map((st) => (
                     <option key={st} value={st}>
@@ -260,11 +289,19 @@ export default function ManageBookings() {
                 <Button variant="outline-navy" size="sm" onClick={() => setSelectedBooking(b)}>
                   <Eye size={14} /> Details
                 </Button>
+                <Button
+                  variant="outline-navy"
+                  size="sm"
+                  disabled={sendingEmailId === b.id}
+                  onClick={() => handleResendEmail(b.id)}
+                >
+                  <Mail size={14} /> {sendingEmailId === b.id ? 'Sending...' : 'Email'}
+                </Button>
                 {b.status !== 'Cancelled' && b.status !== 'Completed' && (
                   <Button
                     variant="outline-navy"
                     size="sm"
-                    onClick={() => updateBookingStatus(b.id, 'Cancelled')}
+                    onClick={() => handleStatusChange(b.id, 'Cancelled')}
                   >
                     <XCircle size={14} /> Cancel
                   </Button>
@@ -294,9 +331,22 @@ export default function ManageBookings() {
         onClose={() => setSelectedBooking(null)}
         title={`Booking Details — ${selectedBooking?.id || ''}`}
         footer={
-          <Button variant="outline-navy" size="sm" onClick={() => setSelectedBooking(null)}>
-            Close
-          </Button>
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+            {selectedBooking && (
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={sendingEmailId === selectedBooking.id}
+                onClick={() => handleResendEmail(selectedBooking.id)}
+              >
+                <Mail size={14} />{' '}
+                {sendingEmailId === selectedBooking.id ? 'Sending Email...' : 'Send Status Email'}
+              </Button>
+            )}
+            <Button variant="outline-navy" size="sm" onClick={() => setSelectedBooking(null)}>
+              Close
+            </Button>
+          </div>
         }
       >
         {selectedBooking && (
